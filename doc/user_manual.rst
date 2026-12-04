@@ -5573,7 +5573,7 @@ c):
 
 .. code-block:: console
 
-   VER=3.25.2
+   VER=3.26.0
    wget https://github.com/franzhefekranz/PLC_Logger/releases/download/v$VER/plc-datenlogger_${VER}_arm64.deb
    sudo apt install ./plc-datenlogger_${VER}_arm64.deb
 

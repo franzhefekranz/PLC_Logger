@@ -14,6 +14,8 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+## [3.26.0] – 2026-12-04
+
 ### Geändert
 
 - IO-Check: Der Prüfstand wird jetzt in der Konfigurationsdatei gespeichert (Abschnitt `iocheck`) – Steuerungen und
@@ -1017,7 +1019,8 @@ Das Skript setzt `APP_VERSION`, macht aus dem Abschnitt *Unveröffentlicht* dies
 Version (mit Datum) und legt einen neuen, leeren Abschnitt *Unveröffentlicht* an. Die Workflows brechen ab, wenn der
 Tag nicht zu `APP_VERSION` passt; der Text des Release kommt aus dem Abschnitt der Version in dieser Datei.
 
-[Unveröffentlicht]: ../../compare/v3.25.2...HEAD
+[Unveröffentlicht]: ../../compare/v3.26.0...HEAD
+[3.26.0]: ../../releases/tag/v3.26.0
 [3.25.2]: ../../releases/tag/v3.25.2
 [3.25.1]: ../../releases/tag/v3.25.1
 [3.25.0]: ../../releases/tag/v3.25.0
