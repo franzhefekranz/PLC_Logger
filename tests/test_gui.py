@@ -643,7 +643,7 @@ def test_iocheck_window(qt_log, demo_config, tmp_path, monkeypatch):
     w.edit_scans()
     qt_log.file = str(tmp_path / "pruef")
     assert w.save_project(as_new=True)
-    assert os.path.exists(str(tmp_path / "pruef.iocheck.json"))
+    assert os.path.exists(str(tmp_path / "pruef.json"))                  # Kopie der Konfiguration mit Prüfstand
     qt_log.file = str(tmp_path / "ergebnis.xlsx")
     w.export_result()
     assert os.path.exists(qt_log.file)
@@ -1286,15 +1286,26 @@ def test_iocheck_autosave_switch(qt_log, demo_config, tmp_path, monkeypatch):
     assert w.windowTitle().endswith(" *")
     w.act_autosave.setChecked(True)                                                    # einschalten: gleich sichern
     assert not w.dirty and io.IoProject.load(w.project.path).signals[1].status == "ok"
-    w2 = d.IoCheckWindow(config_path=demo_config, demo=True)                           # neues Fenster ohne Datei
+    w2 = d.IoCheckWindow(plcs=w.plcs, demo=True)                                      # neues Fenster ohne Datei
+    assert not w2.project.path
     w2.project.signals = [io.IoSignal("E1.0")]
     w2._rebuild()
     monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
     qt_log.file = str(tmp_path / "neu")
     w2.act_autosave.setChecked(False)
     w2.act_autosave.setChecked(True)                                                   # fragt und speichert
-    assert w2.project.path and os.path.exists(w2.project.path)
-    for win in (w, w2):
+    assert w2.project.path == str(tmp_path / "neu.json")                               # neue Konfiguration ...
+    assert plc_common.load_plcs(w2.project.path)[0].name == w.plcs[0].name             # ... mit den Steuerungen
+    assert io.IoProject.load(w2.project.path).signals[0].address == "E1.0"
+    # Fenster mit Konfiguration öffnet deren Prüfstand und speichert hinein; ältere Datei wird übernommen
+    w3 = d.IoCheckWindow(config_path=w.project.path, demo=True)
+    assert w3.project.path == w.project.path and len(w3.project.signals) == 2
+    old = tmp_path / "alt.iocheck.json"
+    io.IoProject(signals=[io.IoSignal("A0.0")], config=demo_config).save(str(old))
+    w3.open_project(str(old))                                                          # Frage mit „Ja“ beantwortet
+    assert w3.project.path == demo_config and w3.project.signals[0].address == "A0.0"
+    assert io.IoProject.load(demo_config).signals[0].address == "A0.0" and old.exists()
+    for win in (w, w2, w3):
         win.dirty = False
         _close(win)
 

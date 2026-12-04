@@ -1194,9 +1194,10 @@ class IoCheckWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(150)
-        if project_path:
-            self.open_project(project_path)
-        else:
+        # ohne eigene Prüfstand-Datei: den Prüfstand aus der Konfiguration (dort wird er auch gespeichert)
+        if not project_path and config_path and os.path.isfile(config_path) and not io.is_standalone(config_path):
+            project_path = config_path
+        if not project_path or not self.open_project(project_path):
             self._rebuild()
 
     # ------------------------------------------------------------------ Aufbau
@@ -1229,16 +1230,18 @@ class IoCheckWindow(QMainWindow):
         btn = tb.widgetForAction(a_cols)
         if isinstance(btn, QToolButton):
             btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        act(tr("Öffnen …"), lambda: self.open_project(), tr("Gespeicherten IO-Check öffnen"), "Ctrl+O")
+        act(tr("Öffnen …"), lambda: self.open_project(),
+            tr("Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)"), "Ctrl+O")
         self.act_save = act(tr("Speichern"), lambda: self.save_project(),
-                            tr("Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus"), "Ctrl+S")
+                            tr("Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus"),
+                            "Ctrl+S")
         # Automatisch speichern (persönliche Einstellung, Standard: an) – Menü am Pfeil des Knopfs
         save_menu = QMenu(self)
         self.act_autosave = save_menu.addAction(tr("Automatisch speichern"))
         self.act_autosave.setCheckable(True)
         self.act_autosave.setChecked(io.autosave_enabled())
-        self.act_autosave.setToolTip(tr("Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand "
-                                        "einmal gespeichert ist)"))
+        self.act_autosave.setToolTip(tr("Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der "
+                                        "Prüfstand einen Dateinamen hat)"))
         self.act_autosave.toggled.connect(self._autosave_toggled)
         self.act_save.setMenu(save_menu)
         btn = tb.widgetForAction(self.act_save)
@@ -1935,7 +1938,7 @@ class IoCheckWindow(QMainWindow):
                 self.project.save()
                 self.dirty = False
                 self._update_title()
-            except OSError as e:
+            except (OSError, ValueError) as e:
                 self.statusBar().showMessage(tr("Speichern fehlgeschlagen: {0}").format(e), 8000)
 
     def _options(self):
@@ -2030,21 +2033,24 @@ class IoCheckWindow(QMainWindow):
             self._apply_columns()
 
     def open_project(self, path=None):
-        """Prüfstand öffnen (fragt vorher nach dem Speichern); seine Konfiguration liefert die Steuerungen, falls noch
-        keine geladen sind.
+        """Prüfstand öffnen (fragt vorher nach dem Speichern): aus einer Konfiguration oder einer älteren Datei
+        ``*.iocheck.json``; die Konfiguration liefert die Steuerungen, falls noch keine geladen sind. -> True bei Erfolg.
         """
         if not self._confirm_discard():
-            return
+            return False
         if not path:
             path, _f = plc_filedlg.open_name(self, tr("IO-Check öffnen"), "",
-                                             tr("IO-Check (*.iocheck.json);;Alle Dateien (*)"))
+                                             tr("Konfiguration oder IO-Check (*.json);;Alle Dateien (*)"))
             if not path:
-                return
+                return False
         try:
             proj = io.IoProject.load(path)
         except Exception as e:
             QMessageBox.warning(self, tr("IO-Check öffnen"), str(e))
-            return
+            return False
+        if io.is_standalone(path):
+            proj = self._adopt(proj)
+            path = proj.path
         self.stop_reading()
         if proj.config and os.path.exists(proj.config) and (not self.plcs or not self.project.config):
             self.plcs = self._load_plcs(proj.config)
@@ -2057,6 +2063,33 @@ class IoCheckWindow(QMainWindow):
         self.dirty = False
         self._rebuild()
         self._remember(path)
+        return True
+
+    def _adopt(self, proj):
+        """Älteren eigenständigen Prüfstand (``*.iocheck.json``) auf Wunsch in seine Konfiguration übernehmen: danach
+        eine Datei für Steuerungen und Prüfstand (Fotos werden in den Fotoordner der Konfiguration kopiert, die alte
+        Datei bleibt unverändert). Ohne vorhandene Konfiguration oder bei „Nein“: weiter in der alten Datei. -> Prüfstand
+        """
+        cfg = proj.config
+        if not cfg or not os.path.isfile(cfg):
+            return proj
+        try:
+            there = io.IoProject.load(cfg)
+        except Exception:                         # keine (lesbare) Konfiguration
+            return proj
+        text = tr("Der Prüfstand wird jetzt zusammen mit den Steuerungen in der Konfiguration gespeichert – eine Datei "
+                  "statt zwei.\n\n„{0}“ in „{1}“ übernehmen? Die alte Datei bleibt unverändert.").format(
+            os.path.basename(proj.path), os.path.basename(cfg))
+        if there.signals or there.scans:
+            text += "\n\n" + tr("Achtung: Die Konfiguration enthält bereits einen Prüfstand ({0} Signale); er wird "
+                                  "ersetzt.").format(len(there.signals))
+        if QMessageBox.question(self, tr("IO-Check öffnen"), text) != QMessageBox.StandardButton.Yes:
+            return proj
+        try:
+            proj.save(cfg)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, tr("IO-Check öffnen"), tr("Übernehmen fehlgeschlagen: {0}").format(e))
+        return proj
 
     @staticmethod
     def _remember(path):
@@ -2068,20 +2101,25 @@ class IoCheckWindow(QMainWindow):
             pass
 
     def save_project(self, as_new=False):
-        """Prüfstand speichern (``as_new`` oder ohne Dateiname: Dateidialog) -> True bei Erfolg."""
+        """Prüfstand speichern -> True bei Erfolg. Er steht in der Konfigurationsdatei (ältere Prüfstände in ihrer Datei
+        ``*.iocheck.json``). ``as_new`` oder ohne Dateiname: Dateidialog; eine neue Datei wird eine Kopie der
+        bisherigen Konfiguration (ohne eine: eine neue Konfiguration mit den aktuellen Steuerungen)."""
         path = self.project.path
         if as_new or not path:
-            path, _f = plc_filedlg.save_name(self, tr("IO-Check speichern"), path or "io-check" + io.EXTENSION,
-                                             tr("IO-Check (*.iocheck.json)"))
+            start = path or self.project.config or "anlage.json"
+            path, _f = plc_filedlg.save_name(self, tr("IO-Check speichern"), start,
+                                             tr("Konfiguration mit Prüfstand (*.json)"))
             if not path:
                 return False
-            if not path.endswith(".json"):
-                path += io.EXTENSION
+            if not path.lower().endswith(".json"):
+                path += ".json"
         try:
+            if not io.is_standalone(path) and not io.IoProject.load_ok(path):
+                self._new_config(path)
             self.project.options = self._options()
             self._sync_scanned()
             self.project.save(path)
-        except OSError as e:
+        except (OSError, ValueError) as e:
             QMessageBox.warning(self, tr("IO-Check speichern"), str(e))
             return False
         self.dirty = False
@@ -2157,10 +2195,26 @@ class IoCheckWindow(QMainWindow):
         except Exception:
             return default_connection()
 
+    def _new_config(self, path):
+        """Konfigurationsdatei für den Prüfstand anlegen: Kopie der bisherigen Konfiguration (ohne deren Prüfstand –
+        er wird gleich ersetzt) oder, ohne eine, eine neue mit den aktuellen Steuerungen."""
+        from plc_common import Chart, default_connection, save_config
+        src = self.project.config
+        if src and os.path.isfile(src) and io.IoProject.load_ok(src):
+            import shutil
+            shutil.copyfile(src, path)
+        else:
+            if os.path.exists(path) and os.path.getsize(path):
+                raise ValueError(tr("{0} ist keine Konfiguration des PLC Datenloggers.").format(os.path.basename(path)))
+            save_config(default_connection(), [Chart()], [], path, plcs=list(self.plcs) or None, fresh=True)
+
     def _project_title(self):
-        """Titel für Webseite und Protokoll: Projektname der Konfiguration, sonst Name der Prüfstand-Datei."""
+        """Titel für Webseite und Protokoll: Projektname der Konfiguration, sonst Name der Datei."""
         name = self._conn().get("projekt", "") if self.project.config else ""
-        return name or (os.path.basename(self.project.path).replace(io.EXTENSION, "") if self.project.path else "")
+        if name or not self.project.path:
+            return name
+        base = os.path.basename(self.project.path)
+        return base[:-len(io.EXTENSION)] if io.is_standalone(base) else os.path.splitext(base)[0]
 
     def make_protocol(self):
         """Abnahmeprotokoll (PDF) erzeugen und mit dem Standardprogramm öffnen."""
@@ -2268,7 +2322,7 @@ class IoCheckWindow(QMainWindow):
             QMessageBox.information(self, tr("Fotos"), tr("Zuerst ein Signal in der Liste markieren."))
             return
         if not self.project.path:
-            if QMessageBox.question(self, tr("Fotos"), tr("Die Fotos liegen in einem Ordner neben der Prüfstand-Datei. "
+            if QMessageBox.question(self, tr("Fotos"), tr("Die Fotos liegen in einem Ordner neben der Konfigurationsdatei. "
                                                           "Prüfstand jetzt speichern?")) \
                     != QMessageBox.StandardButton.Yes or not self.save_project():
                 return

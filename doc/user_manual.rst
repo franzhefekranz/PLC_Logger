@@ -4233,9 +4233,9 @@ controllers of the configuration itself – no recording needs to be running.
 Opening:
 
 * as a program of its own, ``PLCIOCheck.exe`` (start menu *PLC IO-Check*, optionally
-  also on the desktop). The start screen lists the recently used test files
-  (``*.iocheck.json``) and configurations; a configuration starts a new test file with
-  its controllers, **Demo** starts with simulated values;
+  also on the desktop). The start screen lists the recently used configurations – with
+  test progress (continue) or without (starts a new one with its controllers) – and older
+  test files (``*.iocheck.json``), **Demo** starts with simulated values;
 * in the configuration program **File › Start IO check with this configuration**;
 * in the logger **Analysis › IO check …**;
 * Linux/AppImage or from the source code: ``--iocheck`` (``plc_logger.py --iocheck``),
@@ -4409,8 +4409,8 @@ after a moment; signals not read show “–”.
 * **Photos …** (or double-click in the *Photos* column) shows the photos of the selected
   signal: **Add …** (JPEG, PNG and other image formats; images larger than 1920 pixels are
   scaled down), **Open**, **Remove** (deletes the file). The *Photos* column shows the
-  number. The images are kept in the folder **<test progress file>_fotos** next to the
-  test progress file (``Plant.iocheck.json`` → ``Plant_fotos``), so the file must have
+  number. The images are kept in the folder **<configuration>_fotos** next to the
+  configuration file (``Plant.json`` → ``Plant_fotos``), so the test progress must have
   been saved; *Save as* copies them to the new folder. On the phone the camera can be
   used directly (see below).
 * **Check off signals automatically** (optional, off): a signal with status *open*
@@ -4549,9 +4549,16 @@ changed.
 Saving and result
 ----------------------------------------------------------------------
 
-**Save** stores the test progress as ``*.iocheck.json`` (signals, status, remarks, test
-points, scan ranges, options). With **Save automatically** (arrow on the *Save* button,
-default: on) every change is saved immediately after the first save – you can stop at any
+**Save** stores the test progress (signals, status, remarks, test points, scan ranges,
+options) in the **configuration file**, in the section ``iocheck`` – controllers and test
+progress are in one file that can be copied and passed on as a whole. The configuration
+program and the logger leave the section unchanged when saving, even while the IO check
+is open. **Save as …** creates a copy of the configuration with the test progress
+(without a configuration, e.g. in demo mode: a new one with the current controllers). An
+older test file (``*.iocheck.json``, up to version 3.25) can still be opened; the IO check
+offers to take it over into its configuration (the old file stays unchanged, the photos
+are copied along). With **Save automatically** (arrow on the *Save* button,
+default: on) every change is saved immediately – you can stop at any
 time and continue the next day with **Open …**. When switched off, a ``*`` in the window
 title shows unsaved changes; on closing the IO check asks. The choice is remembered; when
 switching it on without a file name, it offers to save the test progress file right away. **Export result …**
@@ -6643,13 +6650,13 @@ Toolbar of the IO check
      - Define the column headings of the IO list; empty fields are neither read nor displayed. Arrow: show and hide columns of the signal list
    * - Open …
      - ``Ctrl+O``
-     - Open a saved IO check
+     - Open test progress: configuration (with test progress) or older IO check file (\*.iocheck.json)
    * - Save
      - ``Ctrl+S``
-     - Save test progress file (\*.iocheck.json); arrow: save automatically on/off
+     - Save test progress in the configuration file; arrow: save automatically on/off
    * - Save › Save automatically
      -  
-     - Write every change to the test progress file immediately (once it has been saved)
+     - Write every change to the configuration file immediately (once the test progress has a file name)
    * - Save as …
      -  
      - Save the test under a new name

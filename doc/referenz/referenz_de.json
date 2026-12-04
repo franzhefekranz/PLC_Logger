@@ -1820,19 +1820,19 @@
        "keys": [
         "Strg+O"
        ],
-       "tip": "Gespeicherten IO-Check öffnen"
+       "tip": "Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)"
       },
       {
        "text": "Speichern",
        "keys": [
         "Strg+S"
        ],
-       "tip": "Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus",
+       "tip": "Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus",
        "sub": [
         {
          "text": "Automatisch speichern",
          "check": true,
-         "tip": "Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)"
+         "tip": "Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)"
         }
        ]
       },
@@ -2109,19 +2109,19 @@
        "keys": [
         "Strg+O"
        ],
-       "tip": "Gespeicherten IO-Check öffnen"
+       "tip": "Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)"
       },
       {
        "text": "Speichern",
        "keys": [
         "Strg+S"
        ],
-       "tip": "Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus",
+       "tip": "Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus",
        "sub": [
         {
          "text": "Automatisch speichern",
          "check": true,
-         "tip": "Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)"
+         "tip": "Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)"
         }
        ]
       },
@@ -4212,19 +4212,19 @@
        "keys": [
         "Strg+O"
        ],
-       "tip": "Gespeicherten IO-Check öffnen"
+       "tip": "Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)"
       },
       {
        "text": "Speichern",
        "keys": [
         "Strg+S"
        ],
-       "tip": "Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus",
+       "tip": "Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus",
        "sub": [
         {
          "text": "Automatisch speichern",
          "check": true,
-         "tip": "Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)"
+         "tip": "Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)"
         }
        ]
       },

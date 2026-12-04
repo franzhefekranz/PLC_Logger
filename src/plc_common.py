@@ -230,7 +230,7 @@ def child_env() -> dict:
 
 
 def recent_iochecks(limit: int = 10) -> list:
-    """Zuletzt benutzte IO-Check-Prüfstände (*.iocheck.json, neueste zuerst, nur vorhandene)."""
+    """Zuletzt benutzte IO-Check-Prüfstände (Konfigurationen oder ältere *.iocheck.json, neueste zuerst, nur vorhandene)."""
     out = []
     for p in load_settings().get("iocheck_zuletzt", []):
         if isinstance(p, str) and p not in out and quick_exists(p):
@@ -534,6 +534,9 @@ _INT_KEYS = {"intervall_ms", "timeout_ms", "diagramm", "achse", "steuerung", "st
              "max_register", "luecke", "tags_je_anfrage", "db", "byte", "bit", "anzahl", "puffer"}
 _FLOAT_KEYS = {"y_min", "y_max", "verzoegerung_s", "amplitude", "aufz_vorlauf_s", "aufz_nachlauf_s", "aufz_max_s"}
 _INDEX_LIST_KEYS = {"nicht_aufzeichnen", "nicht_anzeigen"}                    # Block: Elementindizes als Zahlenliste
+# Blöcke anderer Programmteile in der Konfigurationsdatei (z. B. der Prüfstand des IO-Checks): Die Konfiguration selbst
+# liest und schreibt sie nicht, bewahrt sie aber beim Speichern (aus der Datei auf der Platte, siehe write_config_store).
+CONFIG_BLOCKS = ("iocheck",)
 _JSON_KEYS = {"treiberdaten", "web_benutzer", "web_rechte", "benachrichtigung", "opcua_server", "mqtt"}                  # Text mit JSON-Inhalt -> verschachteltes Objekt
 
 
@@ -714,9 +717,29 @@ def read_config_store(path):
                                 "(z. B. IO-Check-Projekt oder andere JSON-Datei)?") from None
 
 
-def write_config_store(cp, path):
-    """Interne Darstellung als JSON schreiben (atomar mit fsync, siehe ``atomic_write``)."""
-    atomic_write(path, json.dumps(cp_to_json(cp), ensure_ascii=False, indent=2) + "\n")
+def config_blocks(path) -> dict:
+    """Blöcke anderer Programmteile (``CONFIG_BLOCKS``, z. B. ``iocheck``) aus einer Konfigurationsdatei; fehlende oder
+    unlesbare Datei: {}."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {k: doc[k] for k in CONFIG_BLOCKS if isinstance(doc, dict) and k in doc}
+
+
+def write_config_store(cp, path, blocks_from=None):
+    """Interne Darstellung als JSON schreiben (atomar mit fsync, siehe ``atomic_write``).
+
+    Blöcke anderer Programmteile (Prüfstand des IO-Checks) bleiben erhalten: Sie werden unmittelbar vor dem Schreiben
+    aus der Datei gelesen – so geht auch ein Stand nicht verloren, den der IO-Check gespeichert hat, während die
+    Konfiguration offen war. ``blocks_from``: andere Quelldatei (z. B. „Speichern unter“: der Prüfstand kommt mit),
+    ``""``: keine übernehmen (neue Konfiguration)."""
+    doc = cp_to_json(cp)
+    src = path if blocks_from is None else blocks_from
+    if src:
+        doc.update(config_blocks(src))
+    atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
 
 
 def convert_ini(ini_path, json_path=None):
@@ -1162,7 +1185,8 @@ _GENERATED = re.compile(r"(Verbindung|Steuerungen|Diagramme|Variablen|Bloecke|St
                         r"Var\d+|Block\d+)")
 
 
-def save_config(conn: dict, charts, variables, path: str = None, blocks=(), plcs=None, triggers=None, fresh=False):
+def save_config(conn: dict, charts, variables, path: str = None, blocks=(), plcs=None, triggers=None, fresh=False,
+                source=None):
     """Konfiguration in die Datei (JSON) schreiben – in EINEM Schreibvorgang.
 
     conn: Verbindungs-/Anzeigeeinstellungen, charts: Diagramme mit Achsen, variables: normale und
@@ -1172,6 +1196,7 @@ def save_config(conn: dict, charts, variables, path: str = None, blocks=(), plcs
     erzeugt werden (Trigger, unbekannte aus neueren Versionen), werden aus der vorhandenen Datei übernommen.
     fresh: neue Konfiguration – nichts aus einer vorhandenen Datei übernehmen (z. B. „Neue Konfiguration“ über eine
     vorhandene Datei: sonst steckten deren Trigger und Benachrichtigungen in der „neuen“).
+    source: bisherige Datei bei „Speichern unter“ – deren Prüfstand (IO-Check) kommt in die neue Datei mit.
     """
     path = path or CONFIG_FILE
     if not plcs:
@@ -1253,8 +1278,10 @@ def save_config(conn: dict, charts, variables, path: str = None, blocks=(), plcs
     if triggers is not None:
         from plc_events import trigger_sections
         cp.read_dict(trigger_sections(triggers))
-    # Datei komplett neu schreiben (die Konfiguration ist klein; so bleibt sie immer konsistent).
-    write_config_store(cp, path)
+    # Datei komplett neu schreiben (die Konfiguration ist klein; so bleibt sie immer konsistent). Prüfstand (IO-Check):
+    # aus der Datei selbst, bei „Speichern unter“ aus der bisherigen, bei einer neuen Konfiguration keiner.
+    same = bool(source) and os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(path))
+    write_config_store(cp, path, blocks_from="" if fresh else (source if source and not same else None))
 
 
 def driver_store(conn: dict) -> dict:

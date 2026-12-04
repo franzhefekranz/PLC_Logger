@@ -55,6 +55,17 @@ QProgressBar::chunk {{ background: {C_ACCENT}; border-radius: 3px; }}
 """
 
 
+def _iocheck_kind(path):
+    """Art eines Eintrags im Startbild des IO-Checks: Prüfstand (ältere eigene Datei), Konfiguration mit Prüfstand oder
+    ohne (dann beginnt ein neuer). Netzpfade werden nicht gelesen."""
+    import plc_iocheck as io
+    if io.is_standalone(path):
+        return tr("Prüfstand (ältere Datei)")
+    if not _is_network(path) and io.has_project(path):
+        return tr("Konfiguration mit Prüfstand")
+    return tr("Konfiguration, neuer Prüfstand")
+
+
 def _is_network(path):
     """Netzpfad (\\\\Server\\…, //Server/…): nicht anfassen, ein nicht erreichbarer Server ließe das Startbild sonst
     je Zugriff bis zum Zeitlimit warten (siehe plc_common.quick_exists)."""
@@ -253,7 +264,8 @@ class _Banner(QWidget):
 class StartWindow(QWidget):
     """Startbild: Auswahl der Konfiguration, danach Lade-Anzeige.
 
-    kind: "logger", "config" oder "iocheck" (Auswahl aus Prüfständen *.iocheck.json und Konfigurationen). ``chosen``
+    kind: "logger", "config" oder "iocheck" (Auswahl aus Konfigurationen mit oder ohne Prüfstand und älteren
+    Prüfständen *.iocheck.json). ``chosen``
     wird nach der Auswahl gesendet; Ergebnis in ``result``: {"path": Datei oder "", "new": bool, "demo": bool}."""
 
     chosen = Signal()
@@ -384,7 +396,7 @@ class StartWindow(QWidget):
                     when = ""
             kind = ""
             if self.kind == "iocheck":
-                kind = tr("Prüfstand") if p.lower().endswith(".iocheck.json") else tr("Konfiguration, neuer Prüfstand")
+                kind = _iocheck_kind(p)
                 kind += "   ·   "
             it = QListWidgetItem(f"{os.path.basename(p)}\n{kind}{os.path.dirname(p)}   ·   {when}")
             it.setData(Qt.ItemDataRole.UserRole, p)

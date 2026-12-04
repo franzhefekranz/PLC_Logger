@@ -3119,8 +3119,14 @@
 @ Prüfpunkte 0/50/100 % in Toleranz
 > Test points 0/50/100 % within tolerance
 
+@ {0} ist keine gültige JSON-Datei: {1}
+> {0} is not a valid JSON file: {1}
+
 @ {0} ist keine IO-Check-Datei.
 > {0} is not an IO check file.
+
+@ {0} ist keine Konfiguration des PLC Datenloggers.
+> {0} is not a configuration of the PLC data logger.
 
 @ Geprüft am
 > Checked at
@@ -3415,17 +3421,17 @@
 @ Öffnen …
 > Open …
 
-@ Gespeicherten IO-Check öffnen
-> Open a saved IO check
+@ Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)
+> Open test progress: configuration (with test progress) or older IO check file (*.iocheck.json)
 
-@ Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus
-> Save test progress file (*.iocheck.json); arrow: save automatically on/off
+@ Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus
+> Save test progress in the configuration file; arrow: save automatically on/off
 
 @ Automatisch speichern
 > Save automatically
 
-@ Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)
-> Write every change to the test progress file immediately (once it has been saved)
+@ Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)
+> Write every change to the configuration file immediately (once the test progress has a file name)
 
 @ Speichern unter …
 > Save as …
@@ -3715,14 +3721,23 @@
 @ IO-Check öffnen
 > Open IO check
 
-@ IO-Check (*.iocheck.json);;Alle Dateien (*)
-> IO check (*.iocheck.json);;All files (*)
+@ Konfiguration oder IO-Check (*.json);;Alle Dateien (*)
+> Configuration or IO check (*.json);;All files (*)
+
+@ Der Prüfstand wird jetzt zusammen mit den Steuerungen in der Konfiguration gespeichert – eine Datei statt zwei.\n\n„{0}“ in „{1}“ übernehmen? Die alte Datei bleibt unverändert.
+> The test progress is now saved together with the controllers in the configuration – one file instead of two.\n\nTake over “{0}” into “{1}”? The old file stays unchanged.
+
+@ Achtung: Die Konfiguration enthält bereits einen Prüfstand ({0} Signale); er wird ersetzt.
+> Note: the configuration already contains test progress ({0} signals); it will be replaced.
+
+@ Übernehmen fehlgeschlagen: {0}
+> Taking over failed: {0}
 
 @ IO-Check speichern
 > Save IO check
 
-@ IO-Check (*.iocheck.json)
-> IO check (*.iocheck.json)
+@ Konfiguration mit Prüfstand (*.json)
+> Configuration with test progress (*.json)
 
 @ Ergebnis exportieren
 > Export result
@@ -3784,8 +3799,8 @@
 @ Zuerst ein Signal in der Liste markieren.
 > Select a signal in the list first.
 
-@ Die Fotos liegen in einem Ordner neben der Prüfstand-Datei. Prüfstand jetzt speichern?
-> The photos are kept in a folder next to the test progress file. Save the test progress file now?
+@ Die Fotos liegen in einem Ordner neben der Konfigurationsdatei. Prüfstand jetzt speichern?
+> The photos are kept in a folder next to the configuration file. Save the test progress now?
 
 @ {0} Signale zurücksetzen?\n\nStatus, Prüfzeit, Prüfer und Bemerkung von {1} Signalen werden gelöscht (Fotos bleiben).
 > Reset {0} signals?\n\nStatus, check time, checker and remark of {1} signals will be deleted (photos are kept).
@@ -5000,6 +5015,15 @@
 
 # ---------------- plc_splash.py
 
+@ Prüfstand (ältere Datei)
+> Test file (older file)
+
+@ Konfiguration mit Prüfstand
+> Configuration with test progress
+
+@ Konfiguration, neuer Prüfstand
+> Configuration, new test file
+
 @ Never change a running system – außer, die Regelparameter sind von Ziegler-Nichols.
 > Never change a running system – unless the controller parameters are from Ziegler-Nichols.
 
@@ -5080,12 +5104,6 @@
 
 @ Netzlaufwerk
 > Network drive
-
-@ Prüfstand
-> Test file
-
-@ Konfiguration, neuer Prüfstand
-> Configuration, new test file
 
 @ Noch keine Konfiguration benutzt – „Neue Konfiguration …“ oder „Durchsuchen …“.
 > No configuration used yet – “New configuration …” or “Browse …”.

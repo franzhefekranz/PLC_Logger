@@ -3119,7 +3119,13 @@
 @ Prüfpunkte 0/50/100 % in Toleranz
 > 
 
+@ {0} ist keine gültige JSON-Datei: {1}
+> 
+
 @ {0} ist keine IO-Check-Datei.
+> 
+
+@ {0} ist keine Konfiguration des PLC Datenloggers.
 > 
 
 @ Geprüft am
@@ -3415,16 +3421,16 @@
 @ Öffnen …
 > 
 
-@ Gespeicherten IO-Check öffnen
+@ Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (*.iocheck.json)
 > 
 
-@ Prüfstand speichern (*.iocheck.json); Pfeil: automatisch speichern ein/aus
+@ Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus
 > 
 
 @ Automatisch speichern
 > 
 
-@ Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)
+@ Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)
 > 
 
 @ Speichern unter …
@@ -3715,13 +3721,22 @@
 @ IO-Check öffnen
 > 
 
-@ IO-Check (*.iocheck.json);;Alle Dateien (*)
+@ Konfiguration oder IO-Check (*.json);;Alle Dateien (*)
+> 
+
+@ Der Prüfstand wird jetzt zusammen mit den Steuerungen in der Konfiguration gespeichert – eine Datei statt zwei.\n\n„{0}“ in „{1}“ übernehmen? Die alte Datei bleibt unverändert.
+> 
+
+@ Achtung: Die Konfiguration enthält bereits einen Prüfstand ({0} Signale); er wird ersetzt.
+> 
+
+@ Übernehmen fehlgeschlagen: {0}
 > 
 
 @ IO-Check speichern
 > 
 
-@ IO-Check (*.iocheck.json)
+@ Konfiguration mit Prüfstand (*.json)
 > 
 
 @ Ergebnis exportieren
@@ -3784,7 +3799,7 @@
 @ Zuerst ein Signal in der Liste markieren.
 > 
 
-@ Die Fotos liegen in einem Ordner neben der Prüfstand-Datei. Prüfstand jetzt speichern?
+@ Die Fotos liegen in einem Ordner neben der Konfigurationsdatei. Prüfstand jetzt speichern?
 > 
 
 @ {0} Signale zurücksetzen?\n\nStatus, Prüfzeit, Prüfer und Bemerkung von {1} Signalen werden gelöscht (Fotos bleiben).
@@ -5000,6 +5015,15 @@
 
 # ---------------- plc_splash.py
 
+@ Prüfstand (ältere Datei)
+> 
+
+@ Konfiguration mit Prüfstand
+> 
+
+@ Konfiguration, neuer Prüfstand
+> 
+
 @ Never change a running system – außer, die Regelparameter sind von Ziegler-Nichols.
 > 
 
@@ -5079,12 +5103,6 @@
 > 
 
 @ Netzlaufwerk
-> 
-
-@ Prüfstand
-> 
-
-@ Konfiguration, neuer Prüfstand
 > 
 
 @ Noch keine Konfiguration benutzt – „Neue Konfiguration …“ oder „Durchsuchen …“.

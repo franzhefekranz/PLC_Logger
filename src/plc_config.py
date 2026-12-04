@@ -2536,7 +2536,7 @@ class ConfigWindow(QMainWindow):
         # Datei schreiben – alles in EINEM Schreibvorgang (auch die Trigger): ein Abbruch dazwischen verlöre sie sonst
         try:
             save_config(self.collect_conn(), self.charts, variables, path, blocks=self.blocks, plcs=plcs,
-                        triggers=self.triggers)
+                        triggers=self.triggers, source=self.path or None)
         except OSError as e:
             QMessageBox.critical(self, tr("Speichern"), tr("Die Datei konnte nicht geschrieben werden:\n{0}").format(e))
             return False

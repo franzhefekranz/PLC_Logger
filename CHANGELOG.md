@@ -14,6 +14,17 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- IO-Check: Der Prüfstand wird jetzt in der Konfigurationsdatei gespeichert (Abschnitt `iocheck`) – Steuerungen und
+  Prüfstand stehen in einer Datei statt in zwei; der bisherige Verweis auf die Konfiguration mit absolutem Pfad, der
+  nach dem Kopieren auf einen anderen Rechner ins Leere ging, entfällt. Mit einer Konfiguration geöffnet, lädt der
+  IO-Check deren Prüfstand und speichert (auch automatisch) dort hinein; Konfigurationsprogramm und Logger bewahren
+  den Abschnitt beim Speichern, auch bei gleichzeitig offenem IO-Check, „Speichern unter“ nimmt ihn mit. „Speichern
+  unter“ im IO-Check legt eine Kopie der Konfiguration an. Ältere Dateien `*.iocheck.json` lassen sich weiter öffnen;
+  der IO-Check bietet an, sie in ihre Konfiguration zu übernehmen (Fotos werden mitkopiert, die alte Datei bleibt).
+  Das Startbild kennzeichnet Konfigurationen mit Prüfstand.
+
 ## [3.25.2] – 2026-11-25
 
 ### Behoben

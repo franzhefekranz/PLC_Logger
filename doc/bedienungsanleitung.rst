@@ -4339,9 +4339,9 @@ selbst aus den Steuerungen der Konfiguration – eine Aufzeichnung muss nicht la
 Öffnen:
 
 * als eigenes Programm ``PLCIOCheck.exe`` (Startmenü *PLC IO-Check*, optional auch auf
-  dem Desktop). Das Startbild zeigt die zuletzt benutzten Prüfstände
-  (``*.iocheck.json``) und Konfigurationen; eine Konfiguration beginnt einen neuen
-  Prüfstand mit deren Steuerungen, **Demo** startet mit simulierten Werten;
+  dem Desktop). Das Startbild zeigt die zuletzt benutzten Konfigurationen – mit
+  Prüfstand (weitermachen) oder ohne (beginnt einen neuen mit deren Steuerungen) – und
+  ältere Prüfstände (``*.iocheck.json``), **Demo** startet mit simulierten Werten;
 * im Konfigurationsprogramm **Datei › IO-Check mit dieser Konfiguration starten**;
 * im Logger **Analyse › IO-Check …**;
 * Linux/AppImage bzw. aus dem Quelltext: ``--iocheck`` (``plc_logger.py --iocheck``),
@@ -4522,8 +4522,8 @@ Lesen nach einem Augenblick mit der neuen Auswahl neu; nicht gelesene Signale ze
 * **Fotos …** (oder Doppelklick in die Spalte *Fotos*) zeigt die Fotos des markierten
   Signals: **Hinzufügen …** (JPEG, PNG und andere Bildformate; Bilder über 1920 Pixel
   werden verkleinert), **Öffnen**, **Entfernen** (löscht die Datei). Die Spalte *Fotos*
-  zeigt die Anzahl. Die Bilder liegen im Ordner **<Prüfstand>_fotos** neben der
-  Prüfstand-Datei (``Anlage.iocheck.json`` → ``Anlage_fotos``), der Prüfstand muss daher
+  zeigt die Anzahl. Die Bilder liegen im Ordner **<Konfiguration>_fotos** neben der
+  Konfigurationsdatei (``Anlage.json`` → ``Anlage_fotos``), der Prüfstand muss daher
   gespeichert sein; *Speichern unter* kopiert sie in den neuen Ordner. Am Smartphone
   geht es direkt mit der Kamera (siehe unten).
 * **Signale automatisch abhaken** (optional, aus): Ein Signal mit Status *offen* wird
@@ -4664,9 +4664,17 @@ ihre Adresse lässt sich ändern.
 Speichern und Ergebnis
 ----------------------------------------------------------------------
 
-**Speichern** legt den Prüfstand als ``*.iocheck.json`` ab (Signale, Status,
-Bemerkungen, Messpunkte, Scan-Bereiche, Optionen). Mit **Automatisch speichern** (Pfeil
-am Knopf *Speichern*, Vorgabe: an) wird nach dem ersten Speichern jede Änderung sofort
+**Speichern** legt den Prüfstand (Signale, Status, Bemerkungen, Messpunkte,
+Scan-Bereiche, Optionen) in der **Konfigurationsdatei** ab, im Abschnitt ``iocheck`` –
+Steuerungen und Prüfstand stehen in einer Datei, die sich als Ganzes kopieren und
+weitergeben lässt. Konfigurationsprogramm und Logger lassen den Abschnitt beim
+Speichern unverändert, auch wenn der IO-Check gleichzeitig offen ist. **Speichern
+unter …** legt eine Kopie der Konfiguration mit dem Prüfstand an (ohne Konfiguration,
+etwa im Demo-Modus: eine neue mit den aktuellen Steuerungen). Ein älterer Prüfstand
+(``*.iocheck.json``, bis Version 3.25) lässt sich weiter öffnen; der IO-Check bietet an,
+ihn in seine Konfiguration zu übernehmen (die alte Datei bleibt unverändert, die Fotos
+werden mitkopiert). Mit **Automatisch speichern** (Pfeil
+am Knopf *Speichern*, Vorgabe: an) wird jede Änderung sofort
 gesichert – man kann jederzeit aufhören und am nächsten Tag mit **Öffnen …**
 weitermachen. Ausgeschaltet zeigt ein ``*`` im Fenstertitel ungesicherte Änderungen; beim
 Schließen fragt der IO-Check nach. Die Wahl wird gemerkt; beim Einschalten ohne
@@ -6782,13 +6790,13 @@ Werkzeugleiste des IO-Checks
      - Spaltenüberschriften der IO-Liste festlegen; leere Felder werden nicht eingelesen und nicht angezeigt. Pfeil: Spalten der Signalliste ein- und ausblenden
    * - Öffnen …
      - ``Strg+O``
-     - Gespeicherten IO-Check öffnen
+     - Prüfstand öffnen: Konfiguration (mit Prüfstand) oder ältere IO-Check-Datei (\*.iocheck.json)
    * - Speichern
      - ``Strg+S``
-     - Prüfstand speichern (\*.iocheck.json); Pfeil: automatisch speichern ein/aus
+     - Prüfstand in der Konfigurationsdatei speichern; Pfeil: automatisch speichern ein/aus
    * - Speichern › Automatisch speichern
      -  
-     - Jede Änderung sofort in die Prüfstand-Datei schreiben (sobald der Prüfstand einmal gespeichert ist)
+     - Jede Änderung sofort in die Konfigurationsdatei schreiben (sobald der Prüfstand einen Dateinamen hat)
    * - Speichern unter …
      -  
      - Prüfstand unter neuem Namen speichern

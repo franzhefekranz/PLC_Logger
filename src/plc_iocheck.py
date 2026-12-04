@@ -4,8 +4,9 @@
 
 * IO-Liste aus CSV/Excel importieren (EPLAN, TIA-Portal-Variablentabelle, eigene Listen); Spalten werden über ihre
   Überschrift erkannt (deutsch/englisch), Signalart und Datentyp aus der Adresse abgeleitet.
-* Prüfstatus je Signal (offen / OK / Fehler / übersprungen) mit Zeit, Prüfer und Bemerkung; Speichern als
-  ``*.iocheck.json`` (am nächsten Tag weitermachen), Ergebnis als CSV/Excel.
+* Prüfstatus je Signal (offen / OK / Fehler / übersprungen) mit Zeit, Prüfer und Bemerkung; der Prüfstand wird in
+  der Konfigurationsdatei gespeichert (Block ``iocheck``, am nächsten Tag weitermachen), Ergebnis als CSV/Excel.
+  Ältere eigenständige Prüfstände (``*.iocheck.json``) lassen sich weiter öffnen und in die Konfiguration übernehmen.
 * IoTracker: verfolgt die gelesenen Werte – „Was hat sich bewegt?“ (letzte Wechsel), Vertauschungen (anderes Signal
   als das erwartete hat gewechselt), gesehene Flanken digitaler Signale (optional automatisch abhaken),
   Analogwerte (Skalierung, Fehlerwerte, Prüfpunkte 0/50/100 % mit Toleranz).
@@ -28,7 +29,8 @@ from plc_common import Block, Plc, Variable, atomic_write, get_driver
 from plc_i18n import N_, tr
 
 FORMAT = "plc-iocheck"
-EXTENSION = ".iocheck.json"
+EXTENSION = ".iocheck.json"              # eigenständiger Prüfstand (bis 3.25; wird weiter gelesen und geschrieben)
+CONFIG_KEY = "iocheck"                   # Block des Prüfstands in der Konfigurationsdatei
 KINDS = ("DI", "DO", "AI", "AO")
 KIND_TEXT = {"DI": N_("Digitaleingang"), "DO": N_("Digitalausgang"), "AI": N_("Analogeingang"),
              "AO": N_("Analogausgang")}
@@ -1048,10 +1050,49 @@ def sort_key(sig: IoSignal, key: str) -> tuple:
 # ---------------------------------------------------------------------------------------------------------------------
 # Speichern, Laden, Ergebnis
 # ---------------------------------------------------------------------------------------------------------------------
+def is_standalone(path) -> bool:
+    """True für einen eigenständigen Prüfstand (``*.iocheck.json``), False für eine Konfigurationsdatei."""
+    return str(path).lower().endswith(EXTENSION)
+
+
+def _read_json(path):
+    """JSON-Datei lesen -> dict (anderer Inhalt: ValueError mit Dateiname)."""
+    with open(path, encoding="utf-8-sig") as f:
+        text = f.read()
+    try:
+        doc = json.loads(text) if text.strip() else {}
+    except ValueError as e:
+        raise ValueError(tr("{0} ist keine gültige JSON-Datei: {1}").format(os.path.basename(path), e)) from None
+    if not isinstance(doc, dict):
+        raise ValueError(tr("{0} ist keine IO-Check-Datei.").format(os.path.basename(path)))
+    return doc
+
+
+def _is_config_doc(doc) -> bool:
+    """True, wenn das JSON-Dokument eine Konfiguration des Loggers ist (nicht leer)."""
+    from plc_common import CONFIG_FORMAT
+    return doc.get("format") == CONFIG_FORMAT or "einstellungen" in doc or "steuerungen" in doc
+
+
+def has_project(path) -> bool:
+    """True, wenn ``path`` ein Prüfstand ist: eigenständige Datei oder Konfiguration mit Prüfstand (mit Signalen oder
+    Scan-Bereichen). Fehler: False."""
+    try:
+        doc = _read_json(path)
+    except (OSError, ValueError):
+        return False
+    if doc.get("format") == FORMAT:
+        return True
+    block = doc.get(CONFIG_KEY)
+    return isinstance(block, dict) and bool(block.get("signals") or block.get("scans"))
+
+
 @dataclass
 class IoProject:
-    """Ein Prüfstand: Signale, Scan-Bereiche, zugehörige Konfiguration und Optionen (Datei ``*.iocheck.json``).
+    """Ein Prüfstand: Signale, Scan-Bereiche, zugehörige Konfiguration und Optionen.
 
+    Gespeichert wird er als Block ``iocheck`` in der Konfigurationsdatei (``path`` = ``config``: eine Datei mit
+    Steuerungen und Prüfstand), ältere Prüfstände als eigene Datei ``*.iocheck.json`` mit Verweis auf die Konfiguration.
     ``signals`` ist die IO-Liste; ``scanned`` hält bearbeitete Signale aus Scan-Bereichen (Status, Bemerkung, Texte),
     damit sie mit gespeichert werden."""
     signals: list = field(default_factory=list)
@@ -1074,22 +1115,52 @@ class IoProject:
                     if os.path.isfile(src) and not os.path.exists(os.path.join(new, name)):
                         os.makedirs(new, exist_ok=True)
                         shutil.copy2(src, os.path.join(new, name))
-        doc = {"format": FORMAT, "version": 1, "gespeichert": now_text(), "config": self.config,
-               "options": self.options, "scans": [asdict(s) for s in self.scans],
-               "signals": [s.to_dict() for s in self.signals]
-               + [s.to_dict() for s in self.scanned if s not in self.signals]}
+        block = {"version": 1, "gespeichert": now_text(), "options": self.options,
+                 "scans": [asdict(s) for s in self.scans],
+                 "signals": [s.to_dict() for s in self.signals]
+                 + [s.to_dict() for s in self.scanned if s not in self.signals]}
         # eigene Temp-Datei, fsync, ersetzen: auch bei Stromausfall (Baustelle, Pi am Schaltschrank) bleibt die alte oder
         # die neue Datei vollständig erhalten
-        atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=1), new_mode=0o644)
+        if is_standalone(path):
+            doc = {"format": FORMAT, **block, "config": self.config}
+            atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=1), new_mode=0o644)
+        else:
+            # in der Konfiguration: Datei unmittelbar vorher lesen und nur den eigenen Block ersetzen – Steuerungen,
+            # Diagramme usw. bleiben genau so, wie Konfigurationsprogramm oder Logger sie zuletzt geschrieben haben
+            doc = _read_json(path) if os.path.exists(path) else {}
+            if not _is_config_doc(doc):
+                raise ValueError(tr("{0} ist keine Konfiguration des PLC Datenloggers.").format(os.path.basename(path)))
+            doc[CONFIG_KEY] = block
+            atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+            self.config = path
         self.path = path
 
     @classmethod
     def load(cls, path):
-        """Prüfstand laden; andere JSON-Dateien werden mit einer Meldung abgewiesen."""
-        with open(path, encoding="utf-8") as f:
-            doc = json.load(f)
+        """Prüfstand laden: aus einer Konfiguration (ohne Prüfstand: leer, wird dort gespeichert) oder aus einer
+        eigenständigen Datei ``*.iocheck.json``; andere JSON-Dateien werden mit einer Meldung abgewiesen."""
+        doc = _read_json(path)
         if doc.get("format") != FORMAT:
-            raise ValueError(tr("{0} ist keine IO-Check-Datei.").format(os.path.basename(path)))
+            if not _is_config_doc(doc):
+                raise ValueError(tr("{0} ist keine IO-Check-Datei.").format(os.path.basename(path)))
+            block = doc.get(CONFIG_KEY)
+            proj = cls._from_doc(block if isinstance(block, dict) else {}, path)
+            proj.config = path
+            return proj
+        return cls._from_doc(doc, path)
+
+    @staticmethod
+    def load_ok(path) -> bool:
+        """True, wenn ``path`` als Prüfstand geladen werden kann (Konfiguration oder eigenständige Datei)."""
+        try:
+            IoProject.load(path)
+            return True
+        except (OSError, ValueError):
+            return False
+
+    @classmethod
+    def _from_doc(cls, doc, path):
+        """Prüfstand aus dem gelesenen Block bzw. der eigenständigen Datei."""
         sigs = [IoSignal.from_dict(d) for d in doc.get("signals", [])]
         return cls(signals=[s for s in sigs if not s.scanned], scanned=[s for s in sigs if s.scanned],
                    scans=[ScanRange(**{k: v for k, v in d.items() if k in ScanRange.__dataclass_fields__})

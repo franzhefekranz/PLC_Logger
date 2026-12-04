@@ -834,7 +834,7 @@ def s_iocheck():
     # Fotos eines Signals (Prüfstand mit Fotoordner; die Bilder sind gezeichnete Beispiele)
     from PySide6.QtGui import QColor, QFont, QImage, QPainter
     from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRect
-    w.project.path = os.path.join(CTX["folder"], "Kesselhaus" + io.EXTENSION)
+    w.project.path = os.path.join(CTX["folder"], "Kesselhaus.json")
     sig = sigs[1]
     for text, bg in (("X1:12  B1  Endlage", "#37474f"), ("Sensor B1", "#455a64"), ("Klemmleiste X1", "#546e7a")):
         img = QImage(640, 480, QImage.Format.Format_RGB32)

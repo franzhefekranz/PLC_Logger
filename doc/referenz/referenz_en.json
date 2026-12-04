@@ -1820,19 +1820,19 @@
        "keys": [
         "Ctrl+O"
        ],
-       "tip": "Open a saved IO check"
+       "tip": "Open test progress: configuration (with test progress) or older IO check file (*.iocheck.json)"
       },
       {
        "text": "Save",
        "keys": [
         "Ctrl+S"
        ],
-       "tip": "Save test progress file (*.iocheck.json); arrow: save automatically on/off",
+       "tip": "Save test progress in the configuration file; arrow: save automatically on/off",
        "sub": [
         {
          "text": "Save automatically",
          "check": true,
-         "tip": "Write every change to the test progress file immediately (once it has been saved)"
+         "tip": "Write every change to the configuration file immediately (once the test progress has a file name)"
         }
        ]
       },
@@ -2109,19 +2109,19 @@
        "keys": [
         "Ctrl+O"
        ],
-       "tip": "Open a saved IO check"
+       "tip": "Open test progress: configuration (with test progress) or older IO check file (*.iocheck.json)"
       },
       {
        "text": "Save",
        "keys": [
         "Ctrl+S"
        ],
-       "tip": "Save test progress file (*.iocheck.json); arrow: save automatically on/off",
+       "tip": "Save test progress in the configuration file; arrow: save automatically on/off",
        "sub": [
         {
          "text": "Save automatically",
          "check": true,
-         "tip": "Write every change to the test progress file immediately (once it has been saved)"
+         "tip": "Write every change to the configuration file immediately (once the test progress has a file name)"
         }
        ]
       },
@@ -4212,19 +4212,19 @@
        "keys": [
         "Ctrl+O"
        ],
-       "tip": "Open a saved IO check"
+       "tip": "Open test progress: configuration (with test progress) or older IO check file (*.iocheck.json)"
       },
       {
        "text": "Save",
        "keys": [
         "Ctrl+S"
        ],
-       "tip": "Save test progress file (*.iocheck.json); arrow: save automatically on/off",
+       "tip": "Save test progress in the configuration file; arrow: save automatically on/off",
        "sub": [
         {
          "text": "Save automatically",
          "check": true,
-         "tip": "Write every change to the test progress file immediately (once it has been saved)"
+         "tip": "Write every change to the configuration file immediately (once the test progress has a file name)"
         }
        ]
       },

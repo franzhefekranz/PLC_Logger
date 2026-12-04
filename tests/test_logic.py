@@ -2895,3 +2895,46 @@ def test_import_picks_best_sheet(tmp_path):
     info = {}
     plc_export.read_table(tmp_path / "s.xlsx", score=lambda h: "Name" in h, info=info)    # Gleichstand: vorderes
     assert info == {"sheet": "Query", "sheets": 3}
+
+
+def test_iocheck_in_config(tmp_path):
+    """Prüfstand in der Konfigurationsdatei: Speichern ersetzt nur den Block „iocheck“, die Konfiguration bewahrt ihn
+    beim eigenen Speichern (auch „Speichern unter“), eine neue Konfiguration übernimmt keinen; ältere Dateien
+    *.iocheck.json werden weiter gelesen."""
+    import json
+    import plc_common
+    import plc_iocheck as io
+    cfg = str(tmp_path / "anlage.json")
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart()], [], cfg)
+    empty = io.IoProject.load(cfg)
+    assert empty.path == empty.config == cfg and not empty.signals and not io.has_project(cfg)
+    s = io.IoSignal("E0.0", symbol="B1")
+    s.status = "ok"
+    io.IoProject(signals=[s], scans=[io.ScanRange("E1.0", 8)], options={"tolerance": 2.0}).save(cfg)
+    assert io.has_project(cfg) and plc_common.is_config_file(cfg)
+    doc = json.load(open(cfg, encoding="utf-8"))
+    assert doc["format"] == plc_common.CONFIG_FORMAT and doc["iocheck"]["signals"][0]["address"] == "E0.0"
+    assert "config" not in doc["iocheck"]
+    # Konfiguration speichern (z. B. Konfigurationsprogramm): Prüfstand bleibt
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart(), plc_common.Chart()], [], cfg)
+    q = io.IoProject.load(cfg)
+    assert q.signals[0].status == "ok" and q.options["tolerance"] == 2.0 and len(plc_common.load_config(cfg)[1]) == 2
+    __import__("plc_events").save_triggers(cfg, [])
+    assert io.has_project(cfg)
+    # „Speichern unter“ nimmt den Prüfstand mit, „Neue Konfiguration“ nicht
+    copy = str(tmp_path / "kopie.json")
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart()], [], copy, source=cfg)
+    assert io.IoProject.load(copy).signals[0].symbol == "B1"
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart()], [], cfg, fresh=True)
+    assert not io.has_project(cfg)
+    # ältere eigenständige Datei: wird gelesen, verweist auf die Konfiguration; nach Übernahme eine Datei
+    old = str(tmp_path / "alt.iocheck.json")
+    io.IoProject(signals=[s], config=copy).save(old)
+    p = io.IoProject.load(old)
+    assert p.config == copy and io.is_standalone(old) and io.has_project(old)
+    with pytest.raises(ValueError):                                   # keine Konfiguration: kein Hineinschreiben
+        other = tmp_path / "fremd.json"
+        other.write_text('{"dashboard": {}}', encoding="utf-8")
+        p.save(str(other))
+    p.save(cfg)
+    assert io.IoProject.load(cfg).signals[0].address == "E0.0" and p.path == p.config == cfg
