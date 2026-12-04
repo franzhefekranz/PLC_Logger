@@ -14,6 +14,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Build
+
+- Test-Workflow läuft zusätzlich jeden Montag, damit neue, inkompatible Versionen der Treiber-Bibliotheken auch ohne
+  Push auffallen; die installierten Versionen (python-snap7, s7commplus, pymodbus, asyncua, paho-mqtt, pycomm3,
+  pyserial) stehen als Hinweis im Lauf.
+
 ## [3.26.0] – 2026-12-04
 
 ### Geändert
