@@ -18,8 +18,8 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Abhängigkeiten
@@ -33,7 +33,7 @@ jobs:
             python tools/make_screenshots.py --lang $L --out "$RUNNER_TEMP/bilder/$L" \
               --skip demo,web_tablet,speicherplatz --referenz referenz/referenz_$L.json 2>&1 | tee referenz/log_$L.txt
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ui-referenz
           path: referenz

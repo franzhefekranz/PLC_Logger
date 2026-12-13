@@ -28,10 +28,10 @@ jobs:
       REL_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         id: py
         with:
           python-version: "3.12"
@@ -51,19 +51,19 @@ jobs:
           NOPAUSE: "1"
           BUILD_PYTHON: ${{ steps.py.outputs.python-path }}
         run: call build.bat all
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-portable
           path: dist/*_portable_*.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: anleitung-pdf
           path: |
             dist/*.pdf
             build/doc/*.log
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-setup
           path: installer/*_Setup_*.exe

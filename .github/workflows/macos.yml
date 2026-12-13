@@ -35,10 +35,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Tag und Versionsnummer prüfen, Release-Text aus CHANGELOG.md
@@ -60,7 +60,7 @@ jobs:
         run: |
           # die letzten Zeilen des Build-Protokolls als Hinweis (im Lauf und über die API lesbar)
           tail -n 60 build.log | python3 -c "import sys; t=sys.stdin.buffer.read().decode('utf-8','replace')[-3500:]; print('::error title=build_macos.sh::' + t.replace('%','%25').replace('\r','').replace('\n','%0A'))"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: macos-${{ matrix.runner }}
           path: dist/*.dmg

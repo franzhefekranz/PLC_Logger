@@ -20,8 +20,15 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   `tools/ini2json.py` entfallen. Eine INI-Datei wird beim Öffnen mit einem Hinweis abgewiesen; umwandeln lässt sie
   sich einmalig mit einer Version bis 3.26.
 
+### Geändert
+
+- IO-Check: Signalfilter nutzt ab Qt 6.10 `beginFilterChange`/`endFilterChange` statt des dort veralteten
+  `invalidateFilter`.
+
 ### Build
 
+- Workflows: `actions/checkout@v6`, `actions/setup-python@v6` und `actions/upload-artifact@v6` (Node 24 statt des
+  veralteten Node 20).
 - Test-Workflow: Zeitgrenze je Test (5 Minuten, mit Stacks aller Threads im Log) und je Lauf (25 Minuten) – ein
   hängender Test lief auf macOS bisher bis zum GitHub-Limit von 6 Stunden.
 - Test-Workflow läuft zusätzlich jeden Montag, damit neue, inkompatible Versionen der Treiber-Bibliotheken auch ohne

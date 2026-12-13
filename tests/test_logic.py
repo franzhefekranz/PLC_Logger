@@ -1059,10 +1059,13 @@ def test_manual_reference_up_to_date():
 def test_manual_html_builds_without_messages(tmp_path):
     """Beide Anleitungen lassen sich mit docutils ohne Warnungen nach HTML umwandeln."""
     docutils = pytest.importorskip("docutils.core")
+    import docutils as du
+    # ab docutils 0.22 den Namen im Argument „writer“ (writer_name entfällt mit 2.0), davor writer_name
+    writer = {"writer": "html5"} if du.__version_info__[:2] >= (0, 22) else {"writer_name": "html5"}
     for name in ("bedienungsanleitung", "user_manual"):
         out = tmp_path / f"{name}.html"
         docutils.publish_file(source_path=os.path.join(ROOT, "doc", f"{name}.rst"), destination_path=str(out),
-                              writer_name="html5", settings_overrides={"input_encoding": "utf-8",
+                              **writer, settings_overrides={"input_encoding": "utf-8",
                                                                       "output_encoding": "utf-8",
                                                                       "syntax_highlight": "none",
                                                                       "report_level": 2, "halt_level": 5,

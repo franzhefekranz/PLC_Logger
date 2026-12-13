@@ -408,25 +408,38 @@ class SignalFilter(QSortFilterProxyModel):
         self.text, self.group, self.kind, self.status = "", "", "", ""
         self.columns = {}                 # Spalte -> (Text enthält, erlaubte Werte oder None)
 
+    def _refilter(self, change):
+        """Filterwerte ändern (``change()``) und neu filtern. Ab Qt 6.10 mit beginFilterChange/endFilterChange
+        (invalidateFilter ist dort veraltet), davor mit invalidateFilter."""
+        if hasattr(self, "endFilterChange"):
+            self.beginFilterChange()
+            change()
+            self.endFilterChange()
+        else:
+            change()
+            self.invalidateFilter()
+
     def set_filter(self, text, group, kind, status):
         """Neue Filterwerte setzen und die Liste neu filtern."""
-        self.text, self.group, self.kind, self.status = text.lower(), group, kind, status
-        self.invalidateFilter()
+        def change():
+            self.text, self.group, self.kind, self.status = text.lower(), group, kind, status
+        self._refilter(change)
 
     def set_column_filter(self, key, text="", values=None):
         """Spaltenfilter setzen (leerer Text und ``values`` None = Filter der Spalte aufheben)."""
         text = (text or "").strip().lower()
-        if text or values is not None:
-            self.columns[key] = (text, None if values is None else set(values))
-        else:
-            self.columns.pop(key, None)
-        self.invalidateFilter()
+
+        def change():
+            if text or values is not None:
+                self.columns[key] = (text, None if values is None else set(values))
+            else:
+                self.columns.pop(key, None)
+        self._refilter(change)
         self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(COLS) - 1)
 
     def clear_column_filters(self):
         """Alle Spaltenfilter aufheben."""
-        self.columns.clear()
-        self.invalidateFilter()
+        self._refilter(self.columns.clear)
         self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(COLS) - 1)
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):

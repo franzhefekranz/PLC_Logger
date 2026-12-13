@@ -31,12 +31,12 @@ jobs:
       REL_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.tag || github.ref }}
       # Nachbau eines vorhandenen Tags von Hand: Build-Skript vom gestarteten Stand (z. B. main) nehmen, damit
       # Korrekturen am Build (etwa Downloads mit Wiederholung) auch für ältere Tags greifen
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: inputs.tag != ''
         with:
           path: _ci
@@ -45,7 +45,7 @@ jobs:
       - name: Build-Skript des gestarteten Stands
         if: inputs.tag != ''
         run: cp _ci/build_appimage.sh build_appimage.sh && rm -rf _ci
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Tag und Versionsnummer prüfen, Release-Text aus CHANGELOG.md
@@ -64,7 +64,7 @@ jobs:
             libxcb-image0 libfontconfig1 libdbus-1-3
       - name: AppImage und .deb bauen
         run: bash ./build_appimage.sh     # mit bash: läuft auch, wenn das Skript nicht als ausführbar markiert ist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: appimage-${{ matrix.runner }}
           path: |

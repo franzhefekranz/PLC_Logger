@@ -22,8 +22,8 @@ jobs:
     if: inputs.nur == '' || contains(inputs.nur, 'grafana_dashboard')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Grafana und VictoriaMetrics
@@ -40,7 +40,7 @@ jobs:
           python -m pip install -q -r requirements.txt playwright
           python -m playwright install --with-deps chromium >/dev/null
           python tools/make_grafana_screenshot.py --out grafana-bild
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: grafana-bild
           path: grafana-bild
@@ -52,8 +52,8 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Abhängigkeiten
@@ -81,7 +81,7 @@ jobs:
         with:
           name: grafana-bild
           path: doc/images
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bilder
           path: doc/images
