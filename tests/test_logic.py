@@ -2941,3 +2941,21 @@ def test_iocheck_in_config(tmp_path):
         p.save(str(other))
     p.save(cfg)
     assert io.IoProject.load(cfg).signals[0].address == "E0.0" and p.path == p.config == cfg
+
+
+def test_write_config_block(tmp_path):
+    """write_config_block setzt nur den eigenen Block, schreibt nur bei Änderung und weist andere Dateien ab."""
+    import json
+    import plc_common
+    cfg = str(tmp_path / "a.json")
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart()], [], cfg)
+    before = json.load(open(cfg, encoding="utf-8"))
+    assert plc_common.write_config_block(cfg, "fenster", {"demo": True}) is True
+    assert plc_common.write_config_block(cfg, "fenster", {"demo": True}) is False          # unverändert
+    after = json.load(open(cfg, encoding="utf-8"))
+    assert after.pop("fenster") == {"demo": True} and after == before
+    assert plc_common.write_config_block(cfg, "fenster", None) is True and "fenster" not in json.load(open(cfg, encoding="utf-8"))
+    other = tmp_path / "x.json"
+    other.write_text("[1]", encoding="utf-8")
+    with pytest.raises(ValueError):
+        plc_common.write_config_block(str(other), "fenster", {})

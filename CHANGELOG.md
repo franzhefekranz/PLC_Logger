@@ -22,6 +22,10 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ### Geändert
 
+- Logger: Fensteranordnung (Größe, Lage, per Drag & Drop angepasste Seiten je Seitenstruktur) und Demo-Schalter
+  werden beim Beenden und beim Wechsel der Konfiguration in der Konfigurationsdatei gespeichert (Abschnitt
+  `fenster`) und beim nächsten Start wiederhergestellt; Konfigurationsprogramm und IO-Check bewahren den Abschnitt.
+  Bisher galt nach einem Neustart die Standard-Anordnung.
 - IO-Check: Signalfilter nutzt ab Qt 6.10 `beginFilterChange`/`endFilterChange` statt des dort veralteten
   `invalidateFilter`.
 

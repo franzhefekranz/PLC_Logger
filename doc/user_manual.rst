@@ -1530,6 +1530,10 @@ Structure:
        single elements (``{"3": [2, 1]}``).
    * - ``trigger``
      - Triggers of the event log.
+   * - ``iocheck``
+     - Test progress of the IO check (written by the IO check; see `Saving and result <io-speichern_>`__).
+   * - ``fenster``
+     - Window layout and demo switch of the logger (written by the logger when closing).
 
 Numbers and booleans are stored with their type (``200``, ``1.5``, ``true``/``false``).
 Missing keys get their default value when loading, unknown ones are ignored. If the
@@ -2771,9 +2775,11 @@ The layout can be adjusted further by **drag & drop**:
   at that position.
 
 Pages can be hidden and shown again via **View › Pages / charts**. The page layout
-adjusted by drag & drop is kept when starting again within the same program session,
-as long as the page names and the mode stay the same. After restarting the program the
-default layout applies again.
+adjusted by drag & drop is saved together with the size and position of the window in
+the **configuration file** (section ``fenster``) when closing (and when changing the
+configuration) and restored at the next start – per page structure and mode: if page
+names or the mode change, the default layout or the one remembered for it applies. In
+client mode and with a write-protected file nothing is saved.
 
 All charts share the same time axis.
 
@@ -2916,7 +2922,9 @@ Demo mode creates simulated values without a PLC being connected:
 The variables of your configuration are supplied with test signals (REAL: sine with
 noise, BOOL: square wave, integers: sawtooth). If nothing is configured yet, demo mode
 creates example charts with several Y axes, a BOOL signal and a control loop for the PID
-tuning. The switch is locked during recording and is not saved. The demo data is stored
+tuning. The switch is locked during recording; its position is saved in the
+configuration file when closing (section ``fenster``) and taken over at the next start –
+headless operation only follows ``--demo``. The demo data is stored
 as ``demo_YYYYMMDD_HHMMSS.csv``.
 
 
@@ -4514,6 +4522,8 @@ like all others. To **add them to the IO list** permanently: select them in the 
 (e.g. filter on the column *Controller* or the addresses), right-click › **Add to the IO
 list**. Added signals stay even when the scan range is removed, and their address can be
 changed.
+
+.. _io-speichern:
 
 Saving and result
 ----------------------------------------------------------------------
@@ -7638,7 +7648,6 @@ Known limitations
 * Charts can only be rearranged by drag & drop within their page.
 * The minimum sampling time depends on the communication with the controller; with many
   variables the set interval may not be kept.
-* The demo switch and the window layout are not stored in the configuration file.
 
 
 Licence

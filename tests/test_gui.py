@@ -95,6 +95,33 @@ def test_logger_demo_recording(qt_log, demo_config, tmp_path):
     _close(w)
 
 
+def test_logger_window_block(qt_log, demo_config):
+    """Fensteranordnung und Demo-Schalter stehen nach dem Schließen in der Konfiguration (Block „fenster“), das nächste
+    Fenster übernimmt sie; die Konfiguration selbst bleibt lesbar und bewahrt den Block beim Speichern."""
+    import json
+    import plc_common
+    import plc_gui
+    w = plc_gui.MainWindow(demo_config)
+    w.show()
+    assert not w.act_demo.isChecked()
+    w.act_demo.setChecked(True)
+    w.resize(900, 600)
+    wait(100)
+    _close(w)
+    win = json.load(open(demo_config, encoding="utf-8"))["fenster"]
+    assert win["demo"] is True and win["geometrie"] and win["docks"][0]["seiten"][0] == w.layout_mode
+    conn, charts, variables = plc_common.load_config(demo_config)
+    plc_common.save_config(conn, charts, variables, demo_config, plcs=plc_common.load_plcs(demo_config))
+    assert plc_common.config_blocks(demo_config)["fenster"] == win          # Konfigurationsprogramm bewahrt ihn
+    w2 = plc_gui.MainWindow(demo_config)
+    assert w2.act_demo.isChecked() and tuple(win["docks"][0]["seiten"]) in w2._states
+    mtime = os.path.getmtime(demo_config)
+    w2.dirty = False
+    _close(w2)
+    assert plc_common.config_blocks(demo_config)["fenster"]["demo"] is True
+    assert os.path.getmtime(demo_config) >= mtime
+
+
 def test_logger_separate_time_axes_and_zoom(qt_log, demo_config):
     """Mausrad/Zoom wirken nur auf ein Diagramm (eigene Zeitachse), „Zeitachsen angleichen“ setzt alle gleich,
     Zoom-Rechteck vergrößert Zeit und Y-Achsen, „Zoom zurücksetzen“ stellt die Skalierung wieder her."""

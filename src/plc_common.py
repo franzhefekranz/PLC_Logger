@@ -533,9 +533,10 @@ _INT_KEYS = {"intervall_ms", "timeout_ms", "diagramm", "achse", "steuerung", "st
              "max_register", "luecke", "tags_je_anfrage", "db", "byte", "bit", "anzahl", "puffer"}
 _FLOAT_KEYS = {"y_min", "y_max", "verzoegerung_s", "amplitude", "aufz_vorlauf_s", "aufz_nachlauf_s", "aufz_max_s"}
 _INDEX_LIST_KEYS = {"nicht_aufzeichnen", "nicht_anzeigen"}                    # Block: Elementindizes als Zahlenliste
-# Blöcke anderer Programmteile in der Konfigurationsdatei (z. B. der Prüfstand des IO-Checks): Die Konfiguration selbst
-# liest und schreibt sie nicht, bewahrt sie aber beim Speichern (aus der Datei auf der Platte, siehe write_config_store).
-CONFIG_BLOCKS = ("iocheck",)
+# Blöcke anderer Programmteile in der Konfigurationsdatei (Prüfstand des IO-Checks, Fensteranordnung und Demo-Schalter
+# des Loggers): Die Konfiguration selbst liest und schreibt sie nicht, bewahrt sie aber beim Speichern (aus der Datei auf
+# der Platte, siehe write_config_store); geschrieben werden sie mit write_config_block.
+CONFIG_BLOCKS = ("iocheck", "fenster")
 _JSON_KEYS = {"treiberdaten", "web_benutzer", "web_rechte", "benachrichtigung", "opcua_server", "mqtt"}                  # Text mit JSON-Inhalt -> verschachteltes Objekt
 
 
@@ -725,6 +726,28 @@ def config_blocks(path) -> dict:
     except (OSError, ValueError):
         return {}
     return {k: doc[k] for k in CONFIG_BLOCKS if isinstance(doc, dict) and k in doc}
+
+
+def write_config_block(path, key, value) -> bool:
+    """Einen Block (``CONFIG_BLOCKS``) in einer vorhandenen Konfigurationsdatei setzen (``None``: entfernen); alles
+    andere bleibt unverändert. Die Datei wird unmittelbar vorher gelesen und nur bei einer Änderung geschrieben.
+    -> True, wenn geschrieben. Keine Konfiguration: ValueError, Lese-/Schreibfehler: OSError."""
+    with open(path, encoding="utf-8-sig") as f:
+        text = f.read()
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        doc = None
+    if not isinstance(doc, dict) or not (doc.get("format") == CONFIG_FORMAT or "einstellungen" in doc):
+        raise ValueError(f"„{os.path.basename(path)}“ ist keine Konfiguration des PLC Datenloggers.")
+    if doc.get(key) == value:
+        return False
+    if value is None:
+        doc.pop(key, None)
+    else:
+        doc[key] = value
+    atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+    return True
 
 
 def write_config_store(cp, path, blocks_from=None):

@@ -1571,6 +1571,10 @@ Aufbau:
        einzelner Elemente (``{"3": [2, 1]}``).
    * - ``trigger``
      - Trigger des Ereignisprotokolls.
+   * - ``iocheck``
+     - Prüfstand des IO-Checks (schreibt der IO-Check; siehe `Speichern und Ergebnis <io-speichern_>`__).
+   * - ``fenster``
+     - Fensteranordnung und Demo-Schalter des Loggers (schreibt der Logger beim Beenden).
 
 Zahlen und Wahrheitswerte stehen mit ihrem Typ in der Datei (``200``, ``1.5``,
 ``true``/``false``). Fehlende Schlüssel erhalten beim Laden ihren Standardwert,
@@ -2849,10 +2853,12 @@ Per **Drag & Drop** lässt sich die Anordnung weiter anpassen:
   derselben Seite ziehen. Das Diagramm wird an dieser Position eingefügt.
 
 Seiten lassen sich über **Ansicht › Seiten / Diagramme** aus- und wieder
-einblenden. Die per Drag & Drop angepasste Anordnung der Seiten bleibt bei
-erneutem Start innerhalb derselben Programmsitzung erhalten, solange die
-Seitennamen und der Modus gleich bleiben. Nach einem Programmneustart gilt
-wieder die Standard-Anordnung.
+einblenden. Die per Drag & Drop angepasste Anordnung der Seiten wird beim Beenden
+(und beim Wechsel der Konfiguration) zusammen mit Größe und Lage des Fensters in der
+**Konfigurationsdatei** gespeichert (Abschnitt ``fenster``) und beim nächsten Start
+wiederhergestellt – je Seitenstruktur und Modus: Ändern sich Seitennamen oder Modus,
+gilt die Standard-Anordnung bzw. die dafür gemerkte. Im Betrieb als Client und bei
+schreibgeschützter Datei wird nichts gespeichert.
 
 Alle Diagramme teilen sich dieselbe Zeitachse.
 
@@ -3008,7 +3014,9 @@ Die Variablen aus Ihrer Konfiguration werden dabei mit Testsignalen versorgt
 (REAL: Sinus mit Rauschen, BOOL: Rechteck, Ganzzahlen: Sägezahn). Ist noch
 nichts konfiguriert, legt der Demo-Modus zwei Beispiel-Diagramme mit mehreren
 Y-Achsen und einem BOOL-Signal an. Der Schalter ist während der Aufzeichnung
-gesperrt und wird nicht gespeichert. Die Demo-Daten werden als
+gesperrt; seine Stellung wird beim Beenden in der Konfigurationsdatei gespeichert
+(Abschnitt ``fenster``) und beim nächsten Start übernommen – der Headless-Betrieb
+richtet sich nur nach ``--demo``. Die Demo-Daten werden als
 ``demo_JJJJMMTT_HHMMSS.csv`` abgelegt.
 
 
@@ -4629,6 +4637,8 @@ beschriften und speichern. Fest **in die IO-Liste übernehmen**: in der Signalli
 (z. B. Filter auf die Spalte *Steuerung* oder die Adressen), Rechtsklick › **In die IO-Liste
 übernehmen**. Übernommene Signale bleiben auch, wenn der Scan-Bereich entfernt wird, und
 ihre Adresse lässt sich ändern.
+
+.. _io-speichern:
 
 Speichern und Ergebnis
 ----------------------------------------------------------------------
@@ -7788,8 +7798,6 @@ Bekannte Einschränkungen
 * Diagramme lassen sich per Drag & Drop nur innerhalb ihrer Seite umordnen.
 * Die minimale Abtastzeit hängt von der Kommunikation mit der Steuerung ab; bei
   vielen Variablen kann das eingestellte Intervall nicht eingehalten werden.
-* Der Demo-Schalter und die Fensteranordnung werden nicht in der Konfigurationsdatei
-  gespeichert.
 
 
 Lizenz

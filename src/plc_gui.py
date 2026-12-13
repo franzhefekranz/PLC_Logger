@@ -47,7 +47,7 @@ from datetime import datetime
 # numpy: schnelles Rechnen mit den Messreihen (Ausschnitte, Treppenlinien, Abtastung der BOOL-Verläufe).
 import numpy as np
 # Qt-Klassen: Kerntypen (Qt, Signale, Timer), Zeichnen (QPainter ...) und Widgets/Fenster.
-from PySide6.QtCore import QEventLoop, QMimeData, QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEventLoop, QMimeData, QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QAction, QActionGroup, QBrush, QColor, QDrag, QGuiApplication, QImage,
                            QPainter, QPen)
 from PySide6.QtWidgets import (
@@ -1206,7 +1206,11 @@ class MainWindow(QMainWindow):
         self._marks, self._mark_times, self._marks_key, self._marks_shown = [], [], None, None
         # Oberfläche und Anzeige aufbauen, dann den 100-ms-Takt starten, der die Anzeige aktualisiert (refresh).
         self._build_ui()
-        self.act_demo.setChecked(demo)
+        # Fensteranordnung und Demo-Schalter aus der Konfiguration (Block „fenster“, beim Schließen gespeichert)
+        win = self._read_window_block(config_path)
+        if win.get("geometrie"):
+            self.restoreGeometry(QByteArray.fromBase64(win["geometrie"].encode("ascii")))
+        self.act_demo.setChecked(demo or (bool(win.get("demo")) and client is None))
         self.setWindowTitle(self._title())
         self._sync_menus()
         self._rebuild()
@@ -2162,6 +2166,7 @@ class MainWindow(QMainWindow):
             return False
         if self.rec is not None and self.rec.running:
             self.act_run.setChecked(False)          # stoppt die Aufzeichnung (on_run_toggled)
+        self.save_window_block()                    # Anordnung der bisherigen Konfiguration merken
         self.config_path = path
         remember_config_path(path)
         if self.client is not None:                 # eigene Konfiguration: Betriebsart Client verlassen
@@ -2172,7 +2177,8 @@ class MainWindow(QMainWindow):
         self.rec, self.source = None, "none"
         self.t, self.y = np.empty(0), np.empty((len(variables), 0))
         self.hidden = set()
-        self._states = {}
+        win = self._read_window_block(path)         # Anordnung und Demo-Schalter der neuen Konfiguration
+        self.act_demo.setChecked(bool(win.get("demo")))
         self.layout_mode = conn["anordnung"]
         self.page_mode = self._page_mode_from(conn)
         self.act_bars.setChecked(bool(conn["balken"]))
@@ -3235,12 +3241,55 @@ class MainWindow(QMainWindow):
         from plc_branding import launch
         launch(self, "config", self.config_path, title=tr("Konfigurationsprogramm"))
 
+    # ---------------------------------------------------------------------------------------
+    # Fensteranordnung und Demo-Schalter in der Konfigurationsdatei (Block „fenster“)
+    # ---------------------------------------------------------------------------------------
+    WINDOW_STATES_MAX = 12              # gemerkte Dock-Anordnungen (je Seitenstruktur und Anordnung) in der Datei
+
+    def _read_window_block(self, path):
+        """Block „fenster“ der Konfiguration lesen und die Dock-Anordnungen übernehmen (``self._states``) -> Block."""
+        from plc_common import config_blocks
+        win = config_blocks(path).get("fenster") if path and self.client is None else None
+        win = win if isinstance(win, dict) else {}
+        self._states = {}
+        for entry in win.get("docks", []):
+            try:
+                self._states[tuple(entry["seiten"])] = QByteArray.fromBase64(entry["zustand"].encode("ascii"))
+            except (KeyError, TypeError, AttributeError, ValueError):
+                continue                        # von Hand verändert: Eintrag überspringen
+        return win
+
+    def window_block(self):
+        """Aktuelle Fensteranordnung als Block „fenster“: Fenstergröße und -lage, Dock-Anordnungen je Seitenstruktur
+        (zuletzt benutzte zuerst) und Demo-Schalter."""
+        if self.page_docks and self._sig is not None:
+            self._states[self._sig] = self.saveState()
+        order = [self._sig] if self._sig in self._states else []
+        order += [k for k in reversed(list(self._states)) if k != self._sig]
+        b64 = lambda data: bytes(data.toBase64()).decode("ascii")       # noqa: E731
+        return {"geometrie": b64(self.saveGeometry()),
+                "docks": [{"seiten": list(k), "zustand": b64(self._states[k])}
+                          for k in order[:self.WINDOW_STATES_MAX]],
+                "demo": self.act_demo.isChecked()}
+
+    def save_window_block(self):
+        """Fensteranordnung und Demo-Schalter in die Konfigurationsdatei schreiben (nur eigene, vorhandene Datei, nur bei
+        einer Änderung; Fehler, z. B. schreibgeschützte Datei, sind unkritisch)."""
+        if self.client is not None or not self.config_path or not os.path.isfile(self.config_path):
+            return
+        from plc_common import write_config_block
+        try:
+            write_config_block(self.config_path, "fenster", self.window_block())
+        except (OSError, ValueError):
+            pass
+
     def closeEvent(self, event):
         """Beim Schließen: Webserver beenden, Aufzeichnung stoppen und die aktuelle CSV-Datei archivieren
         (Einstellung 'archiv_beenden'; das Programm wartet, bis das Archiv geschrieben ist)."""
         if self._busy:                           # Stoppen/Laden/Export läuft noch (Fortschrittsanzeige)
             event.ignore()
             return
+        self.save_window_block()
         self.statusBar().showMessage(tr("Beende … (Aufzeichnung stoppen, CSV archivieren)"))
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         QApplication.processEvents()
