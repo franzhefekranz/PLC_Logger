@@ -44,7 +44,7 @@ importieren: `plc_about`, `plc_branding`, `plc_event_viewer`, `plc_filedlg`, `pl
 **Grundlagen**
 
 * `plc_common` – Datenmodell (`Plc`, `Chart`, `Axis`, `Variable`, `Block`), Laden/Speichern der Konfiguration,
-  Umwandlung alter INI-Dateien, `APP_VERSION` (einzige Quelle der Versionsnummer).
+  `APP_VERSION` (einzige Quelle der Versionsnummer).
 * `plc_util` – kleine Hilfen (Textfilter, Zeitformate, Dateinamen …).
 * `plc_i18n` – `tr("…")`: Übersetzung über `sprachen/<kürzel>.txt`; deutsche Texte sind die Schlüssel.
 * `plc_formula` – sichere Auswertung von Formeln berechneter Variablen (die Formel wird als Syntaxbaum geprüft, nur erlaubte
@@ -168,7 +168,7 @@ alles übersetzt ist und die Platzhalter stimmen.
 * `tools/bump_version.py` – Version erhöhen, CHANGELOG umstellen, Tag prüfen (Release-Workflows).
 * `tools/build_doc.py` – Anleitung als PDF (Sphinx + rinohtype), `tools/make_wiki.py` – Anleitung als Wiki-Seiten.
 * `tools/make_screenshots.py` – Bilder der Anleitung im Demo-Modus erzeugen (Workflow *Screenshots*).
-* `tools/ini2json.py`, `tools/make_icon.py` – Umwandlung alter Konfigurationen, Programm-Icon.
+* `tools/make_icon.py` – Programm-Icon.
 * `tests/test_logic.py` – Logik ohne Oberfläche (IO-Check, Analyse, Übersetzung, Anleitungen, Version, QR-Code,
   Benachrichtigungen mit lokalen Testservern, OPC-UA-Server, Prozessbild-API).
 * `tests/test_gui.py` – Fenster im Demo-Modus ohne Bildschirm (`QT_QPA_PLATFORM=offscreen`); modale Dialoge ersetzt

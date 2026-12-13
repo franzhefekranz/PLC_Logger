@@ -14,8 +14,16 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Inkompatibel
+
+- Ältere INI-Konfigurationen werden nicht mehr umgewandelt: Menüpunkt *Datei › INI-Datei umwandeln …* und
+  `tools/ini2json.py` entfallen. Eine INI-Datei wird beim Öffnen mit einem Hinweis abgewiesen; umwandeln lässt sie
+  sich einmalig mit einer Version bis 3.26.
+
 ### Build
 
+- Test-Workflow: Zeitgrenze je Test (5 Minuten, mit Stacks aller Threads im Log) und je Lauf (25 Minuten) – ein
+  hängender Test lief auf macOS bisher bis zum GitHub-Limit von 6 Stunden.
 - Test-Workflow läuft zusätzlich jeden Montag, damit neue, inkompatible Versionen der Treiber-Bibliotheken auch ohne
   Push auffallen; die installierten Versionen (python-snap7, s7commplus, pymodbus, asyncua, paho-mqtt, pycomm3,
   pyserial) stehen als Hinweis im Lauf.

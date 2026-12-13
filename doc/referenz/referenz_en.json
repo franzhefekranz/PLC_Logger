@@ -3318,10 +3318,6 @@
        "sep": true
       },
       {
-       "text": "Convert INI file …",
-       "tip": "Convert INI file"
-      },
-      {
        "text": "Start logger with this configuration",
        "keys": [
         "Ctrl+R"

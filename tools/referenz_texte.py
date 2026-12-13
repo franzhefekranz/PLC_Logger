@@ -135,8 +135,6 @@ D["ConfigWindow"] = {
     "Speichern": [("Konfiguration speichern", "Save the configuration"),
                   ("Wie Menü Datei › Speichern", "Same as File › Save")],
     "Speichern unter …": ("Unter neuem Namen speichern", "Save under a new name"),
-    "INI-Datei umwandeln …": ("Konfiguration einer älteren Version (INI) in das JSON-Format umwandeln",
-                              "Convert a configuration of an older version (INI) to the JSON format"),
     "Logger mit dieser Konfiguration starten": ("Logger mit der gespeicherten Konfiguration starten",
                                                 "Start the logger with the saved configuration"),
     "IO-Check mit dieser Konfiguration starten": ("IO-Check mit den Steuerungen dieser Konfiguration öffnen",

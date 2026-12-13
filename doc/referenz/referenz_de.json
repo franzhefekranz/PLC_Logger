@@ -3318,10 +3318,6 @@
        "sep": true
       },
       {
-       "text": "INI-Datei umwandeln …",
-       "tip": "INI-Datei umwandeln"
-      },
-      {
        "text": "Logger mit dieser Konfiguration starten",
        "keys": [
         "Strg+R"

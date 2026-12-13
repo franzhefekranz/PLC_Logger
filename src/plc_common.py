@@ -516,8 +516,7 @@ class Block:
 # Auf der Platte steht die Konfiguration als verschachteltes JSON (Listen für Steuerungen, Diagramme mit Achsen,
 # Variablen, Blöcke und Trigger; Zahlen und Wahrheitswerte mit echtem Typ). Intern arbeitet das Programm weiter mit
 # Abschnitten und Schlüsseln (ConfigParser) – die Umwandlung übernehmen read_config_store()/write_config_store().
-# Ältere INI-Dateien werden nicht mehr gelesen; convert_ini() wandelt sie einmalig um (Konfigurationsprogramm:
-# Datei › INI-Datei umwandeln …, oder tools/ini2json.py).
+# Ältere INI-Dateien werden nicht mehr gelesen (Umwandlung bis Version 3.26).
 CONFIG_EXT = ".json"
 CONFIG_FORMAT = "PLC Datenlogger Konfiguration"
 CONFIG_VERSION = 1
@@ -694,7 +693,7 @@ def json_to_cp(doc):
 def read_config_store(path):
     """Konfigurationsdatei (JSON) lesen -> interne Darstellung. Fehlt die Datei: leere Darstellung.
 
-    Eine INI- oder sonstige Datei löst ConfigFormatError aus (mit Hinweis auf die Umwandlung)."""
+    Eine INI- oder sonstige Datei löst ConfigFormatError aus."""
     if not path or not os.path.exists(path):
         return _new_cp()
     with open(path, encoding="utf-8-sig") as f:
@@ -706,9 +705,9 @@ def read_config_store(path):
     except ValueError as e:
         if text.lstrip().startswith("["):
             raise ConfigFormatError(
-                f"„{os.path.basename(path)}“ ist eine INI-Datei. Konfigurationen werden jetzt als JSON gespeichert – "
-                "bitte einmalig umwandeln: Konfigurationsprogramm › Datei › INI-Datei umwandeln … "
-                "(oder tools/ini2json.py).") from None
+                f"„{os.path.basename(path)}“ ist eine INI-Datei einer älteren Version. Dieses Format wird nicht mehr "
+                "gelesen – einmalig mit einer Version bis 3.26 in JSON umwandeln (Konfigurationsprogramm › Datei › "
+                "INI-Datei umwandeln …).") from None
         raise ConfigFormatError(f"„{os.path.basename(path)}“ ist keine gültige JSON-Datei: {e}") from None
     try:
         return json_to_cp(doc)
@@ -741,17 +740,6 @@ def write_config_store(cp, path, blocks_from=None):
         doc.update(config_blocks(src))
     atomic_write(path, json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
 
-
-def convert_ini(ini_path, json_path=None):
-    """Ältere INI-Konfiguration einmalig in eine JSON-Datei umwandeln. Rückgabe: Pfad der JSON-Datei.
-
-    Die INI-Datei bleibt unverändert. Vorhandene JSON-Datei gleichen Namens wird überschrieben."""
-    cp = _new_cp()
-    with open(ini_path, encoding="utf-8-sig") as f:
-        cp.read_file(f)
-    json_path = json_path or os.path.splitext(ini_path)[0] + CONFIG_EXT
-    write_config_store(cp, json_path)
-    return json_path
 
 # ---------------------------------------------------------------------------------------
 # Konfiguration: Lesen und Schreiben (intern in Abschnitten, Datei als JSON – siehe oben)
@@ -950,10 +938,6 @@ def last_config_path() -> str:
     try:
         with open(LAST_FILE, encoding="utf-8") as f:
             p = f.read().strip()
-        # früher benutzte INI-Datei: gleichnamige, bereits umgewandelte JSON-Datei verwenden
-        alt = os.path.splitext(p)[0] + CONFIG_EXT
-        if p and not p.lower().endswith(CONFIG_EXT) and quick_exists(alt):
-            return alt
         if p and quick_exists(p):
             return p
     except OSError:

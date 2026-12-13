@@ -200,8 +200,7 @@ Features:
   CLX: tag list) or from exported DB sources (S7)
 * Block read mode: read many values with one request (array sections, contiguous
   address ranges)
-* Configurations of the single programs (S7, TIA, CLX) are imported; older INI files
-  are converted once
+* Configurations of the single programs (S7, TIA, CLX) are imported
 * Project name and configuration files with any name (open dialog)
 * **Web server** for viewing the charts in the browser (tablet, smartphone)
 * **Headless operation** (without charts, recording only)
@@ -1288,8 +1287,6 @@ The **File** menu of the configuration program contains:
   controller and variable names are unique and not empty, the connection parameters
   and addresses are valid for the respective driver, the formulas are correct and, for
   fixed Y axes, *Y max* is greater than *Y min*.
-* **Convert INI file …** – convert older INI configurations once to JSON (see
-  `Converting older INI files <ini-umwandeln_>`__).
 * **Start logger with this configuration** (``Ctrl+R``) – saves and starts the logger
   with this file.
 * **Start IO check with this configuration** – saves and starts the `IO check
@@ -1557,34 +1554,6 @@ Explanations:
 * The variables of a block (``Messwerte[0]`` …) are created when loading and are not
   listed under ``variablen`` in the file.
 * The TIA password is stored in **plain text** in the file.
-
-.. _ini-umwandeln:
-
-Converting older INI files
-----------------------------------------------------------------------
-
-Earlier versions stored the configuration as an INI file. These files are **no longer
-opened directly** but converted once into a JSON file; the INI file itself remains
-unchanged:
-
-* **Configuration program › File › Convert INI file …** – choose one or more INI
-  files; a ``.json`` file with the same name is created next to each. For a single file
-  the result is opened immediately.
-* If an INI file is chosen in the configuration program (Open, start screen), it offers
-  the conversion directly.
-* For many files at once (Python sources):
-
-  .. code-block:: console
-
-     python tools/ini2json.py plant1.ini plant2.ini        # -> plant1.json, plant2.json
-     python tools/ini2json.py old.ini -o new.json -f       # other name, overwrite
-
-When started with an INI file, the logger reports that it has to be converted. If an
-INI file was opened last and the converted ``.json`` file already exists next to it,
-that file is used automatically. All contents – including triggers, PID settings and
-blocks – are taken over.
-
-
 
 .. _treiber:
 
@@ -2471,9 +2440,9 @@ Importing configurations of the single programs
 ======================================================================
 
 Configuration files of the **S7 Datenlogger**, **TIA Datenlogger** and **CLX
-Datenlogger** are taken over – as JSON file directly with **File › Open…**, as older INI
-file after the one-time conversion (**File › Convert INI file …**, see
-`Converting older INI files <ini-umwandeln_>`__). The following applies:
+Datenlogger** (JSON files) are taken over directly with **File › Open…**. Older INI files
+are no longer read; they can be converted once with a version up to 3.26. The following
+applies:
 
 * The driver of each controller is recognized from its entries: ``rack``/``slot`` →
   ``s7``, ``pfad``/``cpu`` → ``clx``, ``tls``/``rolle``/``port`` → ``tia``.
@@ -6318,9 +6287,6 @@ Menu File (configuration program)
    * - Save as …
      - ``Ctrl+Shift+S``
      - Save under a new name
-   * - Convert INI file …
-     -  
-     - Convert a configuration of an older version (INI) to the JSON format
    * - Start logger with this configuration
      - ``Ctrl+R``
      - Start the logger with the saved configuration
@@ -6356,7 +6322,7 @@ Menu Driver (configuration program)
 
 The menus *Language* and *Help* are the same as in the logger.
 
-*More:* `Converting older INI files <ini-umwandeln_>`__, `Headless operation (recording only) <headless_>`__, `Controllers and drivers <treiber_>`__, `Developing drivers <treiber-entwickeln_>`__
+*More:* `Headless operation (recording only) <headless_>`__, `Controllers and drivers <treiber_>`__, `Developing drivers <treiber-entwickeln_>`__
 
 Configuration program: tabs and variables
 ----------------------------------------------------------------------

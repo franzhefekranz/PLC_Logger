@@ -412,7 +412,7 @@ def build(data):
         head((f"Menü {m['text']} (Konfigurationsprogramm)", f"Menu {n['text']} (configuration program)"), "~")
         tables(menu_table(wc, m, n), "menu")
     para(T.P["config_common"])
-    link(["ini-umwandeln", "headless", "treiber", "treiber-entwickeln"])
+    link(["headless", "treiber", "treiber-entwickeln"])
     head(T.S["config_tabs"], "-")
     para(T.P["config_tabs"])
     for p, q, ca, cb in by_tab(c_de, c_en):

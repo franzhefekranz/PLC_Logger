@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
 from plc_branding import app_icon, set_windows_app_id
 from plc_about import set_help
 from plc_block_dialog import BlockEditor
-from plc_common import (RECORD_MODES, CONFIG_EXT, ConfigFormatError, convert_ini, read_config_store, BASE_DIR, LAYOUTS, PAGE_LAYOUTS, PALETTE,
+from plc_common import (RECORD_MODES, CONFIG_EXT, ConfigFormatError, read_config_store, BASE_DIR, LAYOUTS, PAGE_LAYOUTS, PALETTE,
                        Axis, Block, Chart, Plc, Variable, default_connection, driver_store,
                        last_config_path, load_blocks, load_config, load_plcs,
                        remember_config_path, save_config,
@@ -617,7 +617,6 @@ class ConfigWindow(QMainWindow):
                    (N_("&Speichern"), QKeySequence(std.Save), self.save),
                    (N_("Speichern &unter …"), QKeySequence("Ctrl+Shift+S"), self.save_as),
                    None,
-                   (N_("INI-Datei &umwandeln …"), QKeySequence(), self.convert_ini),
                    (N_("Logger mit dieser Konfiguration &starten"), QKeySequence("Ctrl+R"), self.start_logger),
                    (N_("&IO-Check mit dieser Konfiguration starten"), QKeySequence(), self.start_iocheck),
                    (N_("&Headless-Logger anzeigen/beenden …"), QKeySequence(), self.show_headless),
@@ -2560,20 +2559,15 @@ class ConfigWindow(QMainWindow):
             return False
         base, ext = os.path.splitext(p)
         if ext.lower() != CONFIG_EXT:
-            p = (base if ext.lower() in (".ini", ".txt", ".cfg") else p) + CONFIG_EXT
+            p += CONFIG_EXT
         return self._write(os.path.abspath(p))
 
     # Konfiguration aus Datei p laden (JSON, beliebiger Name). Rückgabe: True bei Erfolg.
     def load_path(self, p):
-        """Konfiguration laden und anzeigen; alte INI-Dateien zur Umwandlung anbieten."""
+        """Konfiguration laden und anzeigen."""
         try:
             read_config_store(p)
         except ConfigFormatError as e:
-            # ältere INI-Datei: Umwandlung anbieten (die INI bleibt unverändert)
-            with open(p, encoding="utf-8-sig", errors="replace") as f:
-                is_ini = f.read(4096).lstrip().startswith("[")
-            if is_ini:
-                return self.convert_ini(p)
             QMessageBox.critical(self, tr("Konfiguration laden"), str(e))
             return False
         except OSError:
@@ -2596,43 +2590,6 @@ class ConfigWindow(QMainWindow):
         self.setWindowIcon(app_icon(program="konfiguration"))  # eigenes Icon (das konfigurierte gilt dem Logger)
         self.update_title()
         self.statusBar().showMessage(tr("Geladen: {0}").format(self.path), 5000)
-        return True
-
-    # Ältere INI-Konfiguration(en) einmalig in JSON umwandeln (die INI-Dateien bleiben unverändert).
-    def convert_ini(self, path=None):
-        """INI-Konfiguration(en) in JSON umwandeln und die erste öffnen; ohne ``path`` Dateien wählen."""
-        if path:
-            paths = [path]
-            ask = tr("„{0}“ ist eine Konfiguration im alten INI-Format.\n\nJetzt in eine JSON-Datei umwandeln und öffnen?\n"
-                     "(Die INI-Datei bleibt unverändert.)").format(os.path.basename(path))
-            if QMessageBox.question(self, tr("INI-Datei umwandeln"), ask) != QMessageBox.StandardButton.Yes:
-                return False
-        else:
-            start = os.path.dirname(self.path) if self.path else BASE_DIR
-            paths, _ = plc_filedlg.open_names(self, tr("INI-Datei(en) umwandeln"), start,
-                                              tr("INI-Konfiguration (*.ini *.txt *.cfg);;Alle Dateien (*)"))
-            if not paths:
-                return False
-        done, errors = [], []
-        for p in paths:
-            target = os.path.splitext(p)[0] + CONFIG_EXT
-            if os.path.exists(target) and QMessageBox.question(
-                    self, tr("INI-Datei umwandeln"),
-                    tr("„{0}“ existiert bereits. Überschreiben?").format(os.path.basename(target))) \
-                    != QMessageBox.StandardButton.Yes:
-                continue
-            try:
-                done.append(convert_ini(p, target))
-            except Exception as e:
-                errors.append(f"{os.path.basename(p)}: {e}")
-        if errors:
-            QMessageBox.warning(self, tr("INI-Datei umwandeln"), "\n".join(errors))
-        if not done:
-            return False
-        if len(done) == 1:
-            return self.load_path(done[0])
-        QMessageBox.information(self, tr("INI-Datei umwandeln"),
-                                tr("Umgewandelt:\n{0}").format("\n".join(done)))
         return True
 
     # „Öffnen“: Dateidialog für eine Konfigurationsdatei mit beliebigem Namen.

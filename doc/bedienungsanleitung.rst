@@ -201,8 +201,7 @@ Funktionsumfang:
   Tag-Liste) bzw. aus exportierten DB-Quellen (S7)
 * Blocklesemodus: viele Werte mit einer Anfrage lesen (Array-Ausschnitte,
   zusammenhängende Adressbereiche)
-* Konfigurationen der Einzelprogramme (S7, TIA, CLX) werden übernommen; ältere
-  INI-Dateien einmalig umgewandelt
+* Konfigurationen der Einzelprogramme (S7, TIA, CLX) werden übernommen
 * Projektname und Konfigurationsdateien mit beliebigem Namen (Öffnen-Dialog)
 * **Webserver** zum Ansehen der Diagramme im Browser (Tablet, Smartphone)
 * **Headless-Betrieb** (ohne Diagramme, nur Aufzeichnung)
@@ -1327,8 +1326,6 @@ Das Menü **Datei** des Konfigurationsprogramms enthält:
   Variablennamen eindeutig und nicht leer sind, die Verbindungsparameter und
   Adressen für den jeweiligen Treiber gültig sind, die Formeln stimmen und bei
   festen Y-Achsen *Y max* größer als *Y min* ist.
-* **INI-Datei umwandeln …** – ältere INI-Konfigurationen einmalig in JSON umwandeln
-  (siehe `Ältere INI-Dateien umwandeln <ini-umwandeln_>`__).
 * **Logger mit dieser Konfiguration starten** (``Strg+R``) – speichert und
   startet den Logger mit dieser Datei.
 * **IO-Check mit dieser Konfiguration starten** – speichert und startet den
@@ -1598,34 +1595,6 @@ Erläuterungen:
 * Die Variablen eines Blocks (``Messwerte[0]`` …) werden beim Laden erzeugt und
   stehen nicht unter ``variablen`` in der Datei.
 * Das TIA-Passwort steht im **Klartext** in der Datei.
-
-.. _ini-umwandeln:
-
-Ältere INI-Dateien umwandeln
-----------------------------------------------------------------------
-
-Frühere Versionen speicherten die Konfiguration als INI-Datei. Diese werden **nicht
-mehr direkt geöffnet**, sondern einmalig in eine JSON-Datei umgewandelt; die INI-Datei
-selbst bleibt dabei unverändert:
-
-* **Konfigurationsprogramm › Datei › INI-Datei umwandeln …** – eine oder mehrere
-  INI-Dateien wählen; neben jeder entsteht eine gleichnamige ``.json``-Datei. Bei einer
-  einzelnen Datei wird das Ergebnis gleich geöffnet.
-* Wird im Konfigurationsprogramm (Öffnen, Startbild) eine INI-Datei gewählt, bietet
-  es die Umwandlung direkt an.
-* Für viele Dateien auf einmal (Python-Quellen):
-
-  .. code-block:: console
-
-     python tools/ini2json.py anlage1.ini anlage2.ini        # -> anlage1.json, anlage2.json
-     python tools/ini2json.py alt.ini -o neu.json -f        # anderer Name, überschreiben
-
-Der Logger meldet beim Start mit einer INI-Datei, dass sie umgewandelt werden muss. War
-zuletzt eine INI-Datei geöffnet und gibt es daneben bereits die umgewandelte
-``.json``-Datei, wird diese automatisch verwendet. Alle Inhalte – auch Trigger,
-PID-Einstellungen und Blöcke – werden übernommen.
-
-
 
 .. _treiber:
 
@@ -2531,9 +2500,9 @@ bei JSON-Nachrichten jede Zahl einzeln mit Pfad. Abhaken, **Auswahl übernehmen*
 ======================================================================
 
 Konfigurationsdateien des **S7 Datenloggers**, **TIA Datenloggers** und
-**CLX Datenloggers** werden übernommen – als JSON-Datei direkt mit **Datei › Öffnen…**,
-als ältere INI-Datei nach der einmaligen Umwandlung (**Datei › INI-Datei umwandeln …**,
-siehe `Ältere INI-Dateien umwandeln <ini-umwandeln_>`__). Dabei gilt:
+**CLX Datenloggers** (JSON-Dateien) werden direkt mit **Datei › Öffnen…** übernommen.
+Ältere INI-Dateien werden nicht mehr gelesen; sie lassen sich mit einer Version bis 3.26
+einmalig umwandeln. Dabei gilt:
 
 * Der Treiber jeder Steuerung wird aus ihren Einträgen erkannt: ``rack``/``slot`` →
   ``s7``, ``pfad``/``cpu`` → ``clx``, ``tls``/``rolle``/``port`` → ``tia``.
@@ -6458,9 +6427,6 @@ Menü Datei (Konfigurationsprogramm)
    * - Speichern unter …
      - ``Strg+Umschalt+S``
      - Unter neuem Namen speichern
-   * - INI-Datei umwandeln …
-     -  
-     - Konfiguration einer älteren Version (INI) in das JSON-Format umwandeln
    * - Logger mit dieser Konfiguration starten
      - ``Strg+R``
      - Logger mit der gespeicherten Konfiguration starten
@@ -6496,7 +6462,7 @@ Menü Treiber (Konfigurationsprogramm)
 
 Die Menüs *Sprache* und *Hilfe* sind dieselben wie im Logger.
 
-*Mehr dazu:* `Ältere INI-Dateien umwandeln <ini-umwandeln_>`__, `Headless-Betrieb (nur Aufzeichnung) <headless_>`__, `Steuerungen und Treiber <treiber_>`__, `Treiber entwickeln <treiber-entwickeln_>`__
+*Mehr dazu:* `Headless-Betrieb (nur Aufzeichnung) <headless_>`__, `Steuerungen und Treiber <treiber_>`__, `Treiber entwickeln <treiber-entwickeln_>`__
 
 Konfigurationsprogramm: Reiter und Variablen
 ----------------------------------------------------------------------
