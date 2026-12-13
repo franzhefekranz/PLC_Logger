@@ -67,7 +67,14 @@ def test_port_scan_and_suggestions():
     lsock.bind(("127.0.0.1", 0))
     lsock.listen(16)
     port = lsock.getsockname()[1]
-    threading.Thread(target=lambda: [lsock.accept()[0].close() for _ in range(8)], daemon=True).start()
+    def accept_all():
+        """Verbindungen annehmen und schließen; endet, wenn der Test den Socket schließt."""
+        try:
+            for _ in range(8):
+                lsock.accept()[0].close()
+        except OSError:                 # Socket geschlossen (macOS/Windows: „connection abort“)
+            pass
+    threading.Thread(target=accept_all, daemon=True).start()
     closed = socket.socket()
     closed.bind(("127.0.0.1", 0))
     free = closed.getsockname()[1]
