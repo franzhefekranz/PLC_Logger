@@ -174,7 +174,8 @@ def test_logger_variable_in_several_charts(qt_log, demo_config):
     p1 = w.panels[1]
     assert v1 in p1.curves and len(p1.axis_vbs) == n_axes + 1
     assert p1.cfg.axes[-1].name == w.charts[0].axes[w.vars[v1].axis].name
-    assert len(p1.curves[v1].getData()[0] or []) > 0                    # Daten sofort da
+    xs = p1.curves[v1].getData()[0]
+    assert xs is not None and len(xs) > 0                               # Daten sofort da
     w.panels[1].var_dropped.emit(v1, 1)                                 # doppelt: nichts
     assert sum(1 for vi, _p in w.copies if vi == v1) == 1
     w.panels[0].var_dropped.emit(v1, 0)                                 # eigenes Diagramm: nichts
