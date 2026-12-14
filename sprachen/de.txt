@@ -2398,7 +2398,7 @@
 
 # ---------------- plc_gui.py
 
-@ Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen
+@ Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen (auch auf einer anderen Seite); Rechtsklick: auf eine andere Seite verschieben
 > 
 
 @ Kurve ausblenden
@@ -2585,6 +2585,12 @@
 > 
 
 @ Bereit
+> 
+
+@ „{0}“ auf Seite „{1}“ verschoben
+> 
+
+@ Auf Seite verschieben
 > 
 
 @ IO-Check …

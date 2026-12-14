@@ -122,6 +122,32 @@ def test_logger_window_block(qt_log, demo_config):
     assert os.path.getmtime(demo_config) >= mtime
 
 
+def test_logger_move_chart_between_pages(qt_log, demo_config):
+    """Diagramm per Drag & Drop (Titel auf Titel einer anderen Seite) auf eine andere Seite verschieben: Position vor
+    dem Ziel, leere Seite ausgeblendet, Titel sichtbar, Seitenangabe bleibt bei einem Neuaufbau."""
+    import plc_gui
+    w = plc_gui.MainWindow(demo_config, demo=True)
+    w.show()
+    assert len(w.charts) >= 2
+    for ci, c in enumerate(w.charts):
+        c.page = "A" if ci == 0 else "B"
+    w._rebuild()
+    wait(100)
+    dock_a, dock_b = w.dock_of_chart[0], w.dock_of_chart[1]
+    page_a, page_b = dock_a.widget(), dock_b.widget()
+    assert all(p.title.isVisibleTo(w) for p in w.panels)                   # mehrere Seiten: Titel zum Ziehen
+    moved = [p.ci for p in page_b.panels]
+    for ci in moved:                                                        # Titel von B auf Titel von A ziehen
+        page_a.on_dropped(ci, 0)
+    wait(100)
+    assert [p.ci for p in page_a.panels] == moved + [0] and not page_b.panels and not dock_b.isVisible()
+    assert all(w.dock_of_chart[ci] is dock_a and w.charts[ci].page == "A" for ci in moved)
+    w._rebuild()                                                            # Neuaufbau: alles auf Seite A
+    assert len(w.page_docks) == 1 and w.page_docks[0].windowTitle() == "A"
+    w.dirty = False
+    _close(w)
+
+
 def test_logger_separate_time_axes_and_zoom(qt_log, demo_config):
     """Mausrad/Zoom wirken nur auf ein Diagramm (eigene Zeitachse), „Zeitachsen angleichen“ setzt alle gleich,
     Zoom-Rechteck vergrößert Zeit und Y-Achsen, „Zoom zurücksetzen“ stellt die Skalierung wieder her."""

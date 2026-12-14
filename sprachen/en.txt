@@ -2398,8 +2398,8 @@
 
 # ---------------- plc_gui.py
 
-@ Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen
-> Drag to reorder and drop onto the title bar of another chart
+@ Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen (auch auf einer anderen Seite); Rechtsklick: auf eine andere Seite verschieben
+> Drag and drop onto the title line of another chart to reorder (also on another page); right-click: move to another page
 
 @ Kurve ausblenden
 > Hide curve
@@ -2586,6 +2586,12 @@
 
 @ Bereit
 > Ready
+
+@ „{0}“ auf Seite „{1}“ verschoben
+> “{0}” moved to page “{1}”
+
+@ Auf Seite verschieben
+> Move to page
 
 @ IO-Check …
 > IO check …

@@ -2770,9 +2770,13 @@ The layout can be adjusted further by **drag & drop**:
 * **Pages:** grab the title bar of a page and drag it to the edge of another page (next
   to or above it) or onto its centre (as tab). Double-clicking the title bar detaches
   the page as a floating window.
-* **Charts within a page:** grab the title line of a chart (bold, above the chart) and
-  drag it onto the title line of another chart on the same page. The chart is inserted
-  at that position.
+* **Charts:** grab the title line of a chart (bold, above the chart) and drag it onto
+  the title line of another chart. The chart is inserted at that position – on the same
+  page or on another one; dropped on the free area of a page, it goes to the end. For
+  pages in other tabs: right-click the title line › **Move to page**. Curves, data and
+  zoom are kept; a page that became empty is hidden. The new page applies to this
+  session – the field *Page* of the chart in the configuration program sets it
+  permanently.
 
 Pages can be hidden and shown again via **View › Pages / charts**. The page layout
 adjusted by drag & drop is saved together with the size and position of the window in
@@ -7648,7 +7652,6 @@ Known limitations
   restart the report period begins with the new data (partial report when stopping).
 * Calculated variables only know values of the current measurement (except ``ddt``,
   ``integ`` and ``avg``); when loading a CSV file they are taken from the file.
-* Charts can only be rearranged by drag & drop within their page.
 * The minimum sampling time depends on the communication with the controller; with many
   variables the set interval may not be kept.
 

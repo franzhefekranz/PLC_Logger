@@ -331,8 +331,9 @@ class CurveLegend(pg.LegendItem):
 
 # Titelzeile über dem Diagramm: zeigt den Namen und ist Quelle und Ziel beim Umordnen per Drag & Drop.
 class ChartTitle(QLabel):
-    """Titelzeile eines Diagramms. Ziehen und auf die Titelzeile eines anderen Diagramms
-    derselben Seite ablegen ändert die Reihenfolge."""
+    """Titelzeile eines Diagramms. Ziehen und auf die Titelzeile eines anderen Diagramms ablegen ändert die
+    Reihenfolge – auf derselben Seite oder auf einer anderen (dann wechselt das Diagramm die Seite). Rechtsklick:
+    „Auf Seite verschieben“ (auch für Seiten in anderen Tabs)."""
     # Signal: Nummer des Diagramms, das auf diese Titelzeile gezogen wurde.
     dropped = Signal(int)
 
@@ -345,7 +346,9 @@ class ChartTitle(QLabel):
         self.setStyleSheet("font-weight: bold; padding: 2px 4px;")
         self.setAcceptDrops(True)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.setToolTip(tr("Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen"))
+        self.setToolTip(tr("Zum Umordnen ziehen und auf die Titelzeile eines anderen Diagramms ablegen (auch auf einer "
+                           "anderen Seite); Rechtsklick: auf eine andere Seite verschieben"))
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
     # Mausklick merken (Startpunkt des Ziehens).
     def mousePressEvent(self, ev):
@@ -989,6 +992,10 @@ class ChartPage(QScrollArea):
     MIN_H = 240
     MIN_W = 380
 
+    # Diagramm einer anderen Seite wurde hierher gezogen: (gezogenes Diagramm, Diagramm, vor/hinter das es soll, -1 = ans
+    # Ende); das Hauptfenster verschiebt es (MainWindow.move_chart).
+    moved_in = Signal(int, int)
+
     # panels: ChartPanel-Objekte dieser Seite; mode: Anordnung; columns: Spaltenzahl im Raster (0 = automatisch).
     def __init__(self, panels, mode="untereinander", columns=0):
         """Seite mit Diagrammen: untereinander (mit Mindesthöhe und Scrollleiste), nebeneinander oder im Raster mit
@@ -996,6 +1003,8 @@ class ChartPage(QScrollArea):
         super().__init__()
         self.panels = list(panels)
         self.mode, self.columns = mode, columns
+        self.titles_always = False               # mehrere Seiten: Titel immer zeigen (Ziehen auf andere Seiten)
+        self.setAcceptDrops(True)                # gezogenes Diagramm auf freie Fläche: ans Ende dieser Seite
         # widgetResizable: der Inhalt passt sich der Fensterbreite an; ist er höher als der sichtbare Bereich, erscheint die Scrollleiste.
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
@@ -1012,10 +1021,48 @@ class ChartPage(QScrollArea):
             p.setMinimumHeight(self.MIN_H)
             if ncol > 1:
                 p.setMinimumWidth(self.MIN_W)
-            p.title_visible(len(self.panels) > 1)
             p.dropped.connect(self.on_dropped)
+        self.update_titles()
         self.layout_panels()
         self.setWidget(body)
+
+    def update_titles(self):
+        """Titelzeilen zeigen, wenn es etwas zu ziehen gibt (mehrere Diagramme hier oder mehrere Seiten)."""
+        for p in self.panels:
+            p.title_visible(len(self.panels) > 1 or self.titles_always)
+
+    def take(self, panel):
+        """Diagramm von dieser Seite nehmen (wechselt auf eine andere)."""
+        self.grid.removeWidget(panel)
+        panel.dropped.disconnect(self.on_dropped)
+        self.panels.remove(panel)
+        self.update_titles()
+        self.layout_panels()
+
+    def put(self, panel, before=None):
+        """Diagramm auf diese Seite setzen: vor ``before`` (ChartPanel dieser Seite), sonst ans Ende."""
+        self.panels.insert(self.panels.index(before) if before in self.panels else len(self.panels), panel)
+        panel.setMinimumHeight(self.MIN_H)
+        panel.setMinimumWidth(self.MIN_W if self.n_cols() > 1 else 0)
+        panel.dropped.connect(self.on_dropped)
+        self.update_titles()
+        self.layout_panels()
+        panel.show()
+
+    def dragEnterEvent(self, ev):
+        """Gezogene Diagrammtitel (auch von anderen Seiten) annehmen."""
+        if ev.mimeData().hasFormat(MIME_CHART):
+            ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        """Auf freie Fläche der Seite abgelegt: Diagramm einer anderen Seite ans Ende dieser setzen."""
+        try:
+            src = int(bytes(ev.mimeData().data(MIME_CHART)).decode())
+        except ValueError:
+            return
+        ev.acceptProposedAction()
+        if all(p.ci != src for p in self.panels):
+            self.moved_in.emit(src, -1)
 
     def n_cols(self):
         """Anzahl der Spalten der aktuellen Anordnung."""
@@ -1050,6 +1097,9 @@ class ChartPage(QScrollArea):
         """Diagramm per Drag & Drop an die Position eines anderen Diagramms verschieben."""
         src = next((p for p in self.panels if p.ci == src_ci), None)
         dst = next((p for p in self.panels if p.ci == dst_ci), None)
+        if src is None and dst is not None:          # von einer anderen Seite: Hauptfenster verschiebt
+            self.moved_in.emit(src_ci, dst_ci)
+            return
         if src is None or dst is None or src is dst:
             return
         # Reihenfolge ändern: das gezogene Diagramm hinter (bei Ziehen nach hinten) bzw. vor (bei Ziehen nach vorn) das Ziel setzen.
@@ -1552,6 +1602,40 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.led_box)
         self.statusBar().showMessage(tr("Bereit"))
 
+    def move_chart(self, ci, page, before_ci=-1):
+        """Diagramm ``ci`` auf die Seite ``page`` (ChartPage) verschieben, vor das Diagramm ``before_ci`` (-1: ans
+        Ende). Kurven, Daten, Zoom und Dock-Anordnung bleiben; die Seitenangabe des Diagramms ändert sich für diese
+        Sitzung (die Konfiguration bleibt unverändert). Eine leer gewordene Seite wird ausgeblendet."""
+        panel = next((p for p in self.panels if p.ci == ci), None)
+        dock = next((d for d in self.page_docks if d.widget() is page), None)
+        old = self.dock_of_chart.get(ci)
+        if panel is None or dock is None or old is None or old is dock:
+            return
+        old.widget().take(panel)
+        before = next((p for p in page.panels if p.ci == before_ci), None)
+        page.put(panel, before)
+        self.dock_of_chart[ci] = dock
+        self.charts[ci].page = dock.windowTitle()    # ein späterer Neuaufbau (z. B. Variablen) behält die Seite
+        if not old.widget().panels:
+            old.hide()
+        dock.show()
+        dock.raise_()
+        self.statusBar().showMessage(tr("„{0}“ auf Seite „{1}“ verschoben").format(self.charts[ci].name,
+                                                                                  dock.windowTitle()), 5000)
+
+    def _chart_page_menu(self, panel, pos):
+        """Rechtsklick auf eine Titelzeile: Menü „Auf Seite verschieben“ mit den übrigen Seiten."""
+        cur = self.dock_of_chart.get(panel.ci)
+        others = [d for d in self.page_docks if d is not cur]
+        if not others:
+            return
+        menu = QMenu(self)
+        sub = menu.addMenu(tr("Auf Seite verschieben"))
+        for d in others:
+            sub.addAction(d.windowTitle()).triggered.connect(
+                lambda _=False, d=d: self.move_chart(panel.ci, d.widget()))
+        menu.exec(pos)
+
     def page_groups(self):
         """Seiten (Docks/Tabs) bestimmen: [(Seitenname, [Diagramm-Indizes])].
 
@@ -1625,6 +1709,9 @@ class MainWindow(QMainWindow):
         columns = int(self.conn.get("raster_spalten", 0))
         for k, (pname, members) in enumerate(groups):
             page = ChartPage([self.panels[ci] for ci in members], self.page_mode, columns)
+            page.titles_always = len(groups) > 1
+            page.update_titles()
+            page.moved_in.connect(lambda src, before, pg=page: self.move_chart(src, pg, before))
             dock = QDockWidget(pname, self)
             dock.setObjectName(f"page{k}")
             dock.setWidget(page)
@@ -1633,6 +1720,9 @@ class MainWindow(QMainWindow):
             for ci in members:
                 self.dock_of_chart[ci] = dock
 
+        for panel in self.panels:                # Rechtsklick auf den Titel: auf eine andere Seite verschieben
+            panel.title.customContextMenuRequested.connect(
+                lambda pos, p=panel: self._chart_page_menu(p, p.title.mapToGlobal(pos)))
         # Signatur der Seitenstruktur: Anordnung + Seitennamen. Gleiche Signatur = gespeicherte Dock-Anordnung wiederverwendbar.
         self._sig = (self.layout_mode,) + tuple(n for n, _ in groups)
         # Menüs aktualisieren: Seiten ein-/ausblenden und Screenshot-Einträge je Diagramm.

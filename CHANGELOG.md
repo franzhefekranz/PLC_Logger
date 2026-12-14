@@ -20,6 +20,13 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   `tools/ini2json.py` entfallen. Eine INI-Datei wird beim Öffnen mit einem Hinweis abgewiesen; umwandeln lässt sie
   sich einmalig mit einer Version bis 3.26.
 
+### Neu
+
+- Logger: Diagramme lassen sich per Drag & Drop auch auf eine andere Seite verschieben (Titelzeile auf die Titelzeile
+  eines Diagramms dort oder auf die freie Fläche der Seite ziehen; für Seiten in anderen Tabs Rechtsklick auf die
+  Titelzeile › *Auf Seite verschieben*). Kurven, Daten und Zoom bleiben, eine leere Seite wird ausgeblendet; die
+  Seitenzuordnung gilt für die Sitzung. Bei mehreren Seiten sind die Titelzeilen immer sichtbar.
+
 ### Geändert
 
 - PDF-Berichte und IO-Check-Protokolle betten die Schrift DejaVu Sans Condensed ein (nur die benutzten Zeichen,
