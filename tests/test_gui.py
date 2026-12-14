@@ -1332,6 +1332,14 @@ def test_iocheck_autosave_switch(qt_log, demo_config, tmp_path, monkeypatch):
     w3.open_project(str(old))                                                          # Frage mit „Ja“ beantwortet
     assert w3.project.path == demo_config and w3.project.signals[0].address == "A0.0"
     assert io.IoProject.load(demo_config).signals[0].address == "A0.0" and old.exists()
+    # „Speichern unter“ in eine andere vorhandene Konfiguration: deren Steuerungen gelten danach
+    other = str(tmp_path / "andere.json")
+    plc_common.save_config(plc_common.default_connection(), [plc_common.Chart()], [], other,
+                           plcs=[plc_common.Plc(name="Andere", driver="s7", params={"ip": "10.0.0.9"})])
+    qt_log.file = other
+    assert w3.save_project(as_new=True)
+    assert w3.project.path == other and [p.name for p in w3.plcs] == ["Andere"]
+    assert io.IoProject.load(other).signals[0].address == "A0.0"
     for win in (w, w2, w3):
         win.dirty = False
         _close(win)

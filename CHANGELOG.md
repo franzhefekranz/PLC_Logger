@@ -34,6 +34,11 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 - IO-Check: Signalfilter nutzt ab Qt 6.10 `beginFilterChange`/`endFilterChange` statt des dort veralteten
   `invalidateFilter`.
 
+### Behoben
+
+- IO-Check: „Speichern unter“ in eine andere, schon vorhandene Konfiguration las danach weiter von den bisherigen
+  Steuerungen; jetzt gelten die Steuerungen der gewählten Datei.
+
 ### Build
 
 - Workflows: `actions/checkout@v6`, `actions/setup-python@v6` und `actions/upload-artifact@v6` (Node 24 statt des

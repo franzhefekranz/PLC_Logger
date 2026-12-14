@@ -2126,6 +2126,11 @@ class IoCheckWindow(QMainWindow):
                 return False
             if not path.lower().endswith(".json"):
                 path += ".json"
+        same = lambda a, b: bool(a and b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(  # noqa: E731
+            os.path.abspath(b))
+        # „Speichern unter“ in eine andere, schon vorhandene Konfiguration: danach gelten deren Steuerungen
+        other = (not io.is_standalone(path) and not same(path, self.project.config) and os.path.isfile(path)
+                 and io.IoProject.load_ok(path))
         try:
             if not io.is_standalone(path) and not io.IoProject.load_ok(path):
                 self._new_config(path)
@@ -2136,6 +2141,11 @@ class IoCheckWindow(QMainWindow):
             QMessageBox.warning(self, tr("IO-Check speichern"), str(e))
             return False
         self.dirty = False
+        if other:
+            plcs = self._load_plcs(path)
+            if plcs:
+                self.plcs = plcs
+                self._rebuild()                   # liest (falls aktiv) gleich mit den neuen Steuerungen weiter
         self._update_title()
         self.bridge.source = path
         self.bridge.photo_dir = io.photo_dir(path)

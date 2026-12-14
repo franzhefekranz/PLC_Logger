@@ -4652,7 +4652,8 @@ Steuerungen und Prüfstand stehen in einer Datei, die sich als Ganzes kopieren u
 weitergeben lässt. Konfigurationsprogramm und Logger lassen den Abschnitt beim
 Speichern unverändert, auch wenn der IO-Check gleichzeitig offen ist. **Speichern
 unter …** legt eine Kopie der Konfiguration mit dem Prüfstand an (ohne Konfiguration,
-etwa im Demo-Modus: eine neue mit den aktuellen Steuerungen). Ein älterer Prüfstand
+etwa im Demo-Modus: eine neue mit den aktuellen Steuerungen); wird eine vorhandene
+Konfiguration gewählt, kommt der Prüfstand dort hinein und deren Steuerungen gelten. Ein älterer Prüfstand
 (``*.iocheck.json``, bis Version 3.25) lässt sich weiter öffnen; der IO-Check bietet an,
 ihn in seine Konfiguration zu übernehmen (die alte Datei bleibt unverändert, die Fotos
 werden mitkopiert). Mit **Automatisch speichern** (Pfeil

@@ -4535,7 +4535,8 @@ options) in the **configuration file**, in the section ``iocheck`` – controlle
 progress are in one file that can be copied and passed on as a whole. The configuration
 program and the logger leave the section unchanged when saving, even while the IO check
 is open. **Save as …** creates a copy of the configuration with the test progress
-(without a configuration, e.g. in demo mode: a new one with the current controllers). An
+(without a configuration, e.g. in demo mode: a new one with the current controllers); if an
+existing configuration is chosen, the test progress goes into it and its controllers apply. An
 older test file (``*.iocheck.json``, up to version 3.25) can still be opened; the IO check
 offers to take it over into its configuration (the old file stays unchanged, the photos
 are copied along). With **Save automatically** (arrow on the *Save* button,
