@@ -72,7 +72,8 @@ importieren: `plc_about`, `plc_branding`, `plc_event_viewer`, `plc_filedlg`, `pl
 * `plc_mqtt` – MQTT-Ausgang (paho-mqtt): Werte, Ereignisse und Zustände an einen Broker, Home-Assistant-Discovery;
   dazu Hilfen für den Treiber `mqtt` (Eingang). Dialog: `plc_mqtt_dialog`.
 * `plc_notify` – Benachrichtigungen (E-Mail, Teams/Slack/Webhook, ntfy) mit Sperrzeit, Versand im eigenen Thread.
-* `plc_report` – PDF-Berichte (Schicht/Tag/Woche/Monat) ohne Zusatzbibliothek.
+* `plc_report` – PDF-Berichte (Schicht/Tag/Woche/Monat) ohne Zusatzbibliothek; `plc_ttf` liest die mitgelieferte
+  Schrift (`fonts/`, DejaVu Sans Condensed) und bettet sie als Teilmenge ein.
 * `plc_qr`, `plc_svg` – QR-Code und SVG-Export, beide ohne Zusatzbibliothek.
 * `plc_filedlg` – Datei- und Ordnerdialoge, die sich je Dialog den zuletzt benutzten Ordner merken.
 * `plc_netscan` – Netzwerk nach Steuerungen durchsuchen (EtherNet/IP-Rundruf, Portsuche, S7-Kennung); Fenster dazu

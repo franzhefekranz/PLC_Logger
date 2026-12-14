@@ -568,6 +568,7 @@ def test_iocheck_checker_name_and_protocol_layout(tmp_path, monkeypatch):
     import plc_common
     import plc_iocheck as io
     import plc_report
+    monkeypatch.setattr(plc_report, "_FONTS", ())         # Standardschrift: Texte stehen im Klartext im PDF
     monkeypatch.setattr(plc_common, "SETTINGS_FILE", str(tmp_path / "einstellungen.json"))
     monkeypatch.setenv("USERNAME", "mtaxis")
     assert io.user_name() == "mtaxis" and not io.protocol_landscape()
@@ -707,9 +708,11 @@ def test_time_ticks_labels_and_svg_segments():
     assert len(_segments(x, np.ones(8))) == 1 and _segments(x, np.full(8, np.nan)) == []
 
 
-def test_pdf_text_substitutes_missing_characters():
-    """Zeichen außerhalb von Windows-1252 werden ersetzt statt zu „?“; Breite passt zur Ersetzung."""
+def test_pdf_text_substitutes_missing_characters(monkeypatch):
+    """Standardschrift (ohne Schriftdateien): Zeichen außerhalb von Windows-1252 werden ersetzt statt zu „?“; Breite
+    passt zur Ersetzung."""
     import plc_report
+    monkeypatch.setattr(plc_report, "_FONTS", ())
     assert plc_report._pdf_text("Δp ≥ 5 → OK") == b"Delta p >= 5 -> OK"
     assert plc_report.text_width("Δp", 10) == plc_report.text_width("Delta p", 10)
     assert plc_report._pdf_text("Temperatur 20 °C") == "Temperatur 20 °C".encode("cp1252")
@@ -2959,3 +2962,38 @@ def test_write_config_block(tmp_path):
     other.write_text("[1]", encoding="utf-8")
     with pytest.raises(ValueError):
         plc_common.write_config_block(str(other), "fenster", {})
+
+
+def test_pdf_embedded_font(tmp_path):
+    """Eingebettete Schrift: Unicode-Zeichen als Glyphen der Teilmenge, ToUnicode für Kopieren/Suchen, kleine Datei;
+    fehlende Zeichen über die Ersetzungstabelle; Titel als UTF-16."""
+    import re
+    import zlib
+    import plc_report
+    import plc_ttf
+    fonts = plc_report._ttf()
+    assert fonts, "Schriftdateien im Ordner fonts fehlen"
+    f = fonts[0]
+    text = "Prüfstand ✓ Ω Δ Łódź Žluťoučký ⚠ → ≤ 25 °C"
+    assert all(f.glyph(c) for c in text)
+    assert plc_report._glyphs(f, "\u4e2d") == [(f.glyph("?"), "?")]                   # nicht in der Schrift
+    assert [c for _g, c in plc_report._glyphs(f, "＋")] == ["+"]                        # Ersatz statt „?“
+    assert plc_report.text_width("WWW", 10, bold=True) > plc_report.text_width("WWW", 10) > 0
+    w = plc_report.PdfWriter()
+    w.new_page()
+    w.text(50, 800, text, size=12)
+    w.text(50, 780, "Fett ✓", size=12, bold=True, align="right")
+    out = tmp_path / "t.pdf"
+    w.save(str(out), title="Bericht ✓")
+    data = out.read_bytes()
+    assert len(data) < 60000                                          # Teilmenge statt ganzer Schrift (~680 KB)
+    assert data.count(b"/Subtype /Type0") == 2 and b"/FontFile2" in data and b"<FEFF" in data
+    streams = [zlib.decompress(m) for m in re.findall(rb"stream\n(.*?)\nendstream", data, re.S)]
+    page = next(s_ for s_ in streams if b" Tj ET" in s_)
+    assert ("<" + "".join("%04X" % f.glyph(c) for c in text) + "> Tj").encode() in page
+    cmap = next(s_ for s_ in streams if b"beginbfchar" in s_)
+    assert ("<%04X> <%s>" % (f.glyph("✓"), "✓".encode("utf-16-be").hex().upper())).encode() in cmap
+    sub = next(s_ for s_ in streams if s_[:4] == b"\0\1\0\0")
+    tmp = tmp_path / "sub.ttf"
+    tmp.write_bytes(sub)
+    assert plc_ttf.TrueTypeFont(str(tmp)).num_glyphs == f.num_glyphs      # Teilmenge wieder lesbar

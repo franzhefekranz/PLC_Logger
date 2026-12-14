@@ -4294,7 +4294,10 @@ Uhrzeiten; Tag, Woche (Montag) und Monat zum *Tagesbeginn*.
 Linealen, sichtbar, alles), Dateinamen bestätigen; der Bericht öffnet sich anschließend
 im PDF-Betrachter.
 
-Die PDF-Dateien entstehen ohne Zusatzprogramm (Standardschrift Helvetica, Vektorgrafik).
+Die PDF-Dateien entstehen ohne Zusatzprogramm (Vektorgrafik). Als Schrift wird die mitgelieferte
+**DejaVu Sans Condensed** eingebettet – nur die benutzten Zeichen, die Datei bleibt klein –, so
+erscheinen auch Zeichen außerhalb des westeuropäischen Zeichensatzes (✓, Ω, Δ, Ł, ž …); der Text
+lässt sich im PDF kopieren und durchsuchen.
 
 .. _io-check:
 
@@ -7787,8 +7790,8 @@ Bekannte Einschränkungen
 * Eigene Treiber laufen mit den Rechten des Programms; nur Treiber aus
   vertrauenswürdiger Quelle in den Treiber-Ordner legen.
 * Der Webserver ist nur lesend; ohne HTTPS unverschlüsselt.
-* PDF-Berichte verwenden die Standardschrift Helvetica: Zeichen außerhalb des westeuropäischen
-  Zeichensatzes (Windows-1252) erscheinen als „?“.
+* PDF-Berichte: Zeichen, die die mitgelieferte Schrift nicht enthält (z. B. chinesische oder
+  japanische), erscheinen als „?“.
 * Automatische Berichte und die Aufzeichnung per Trigger beziehen sich auf eine laufende
   Aufzeichnung; nach einem Neustart beginnt der Berichtszeitraum mit den neuen Daten
   (Teilbericht beim Stoppen).

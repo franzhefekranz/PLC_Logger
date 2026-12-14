@@ -25,6 +25,7 @@ eigenen Lizenzen; deren Lizenztexte liegen den Paketen bei (im Programmordner un
 | Flask, Werkzeug, Jinja2, click, itsdangerous, MarkupSafe | BSD-3-Clause | Webserver |
 | blinker | MIT | Webserver (Flask) |
 | Chart.js (`web_static`) | MIT | Diagramme im Browser |
+| DejaVu Sans Condensed 2.37 (`fonts`, Lizenz in `fonts/LICENSE.txt`) | Bitstream-Vera-Lizenz, Arev-Lizenz, Änderungen gemeinfrei | Schrift der PDF-Berichte (als Teilmenge eingebettet) |
 | python-snap7 (3.x, reines Python) | MIT | Treiber `s7` |
 | s7commplus (inkl. HarpoS7-Portierung) | MIT | Treiber `tia` |
 | pycomm3 | MIT | Treiber `clx` (Tag-Liste) |

@@ -22,6 +22,11 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ### Geändert
 
+- PDF-Berichte und IO-Check-Protokolle betten die Schrift DejaVu Sans Condensed ein (nur die benutzten Zeichen,
+  wenige 10 KB): Zeichen außerhalb von Windows-1252 (✓, Ω, Δ, Ł, ž …) erscheinen jetzt statt „?“ oder einer
+  Umschreibung, der Text lässt sich kopieren und durchsuchen, der Titel in den Dokumenteigenschaften steht in
+  Unicode. Neues Modul `plc_ttf` (TrueType lesen, Teilmenge bilden), Schriftdateien im Ordner `fonts`; fehlen sie,
+  gilt wie bisher Helvetica.
 - Logger: Fensteranordnung (Größe, Lage, per Drag & Drop angepasste Seiten je Seitenstruktur) und Demo-Schalter
   werden beim Beenden und beim Wechsel der Konfiguration in der Konfigurationsdatei gespeichert (Abschnitt
   `fenster`) und beim nächsten Start wiederhergestellt; Konfigurationsprogramm und IO-Check bewahren den Abschnitt.

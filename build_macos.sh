@@ -138,7 +138,7 @@ echo "[4/6] PyInstaller ..."
 "$VPY" -m PyInstaller --noconfirm --clean --windowed --onedir --name "$NAME" \
     --osx-bundle-identifier de.taxis-instruments.plcdatenlogger \
     --distpath "$B/dist" --workpath "$B/work" --specpath "$B" --paths "$ROOT/src" \
-    --add-data "$ROOT/sprachen:sprachen" \
+    --add-data "$ROOT/sprachen:sprachen" --add-data "$ROOT/fonts:fonts" \
     --add-data "$ROOT/vorlagen:vorlagen" \
     --add-data "$ROOT/logo.png:." --add-data "$ROOT/app.ico:." --add-data "$ROOT/icons:icons" \
     --collect-all snap7 --collect-all pycomm3 --collect-all s7commplus --collect-all asyncua --collect-submodules paho --collect-all pymodbus --collect-all serial --collect-data pyqtgraph --hidden-import PySide6.QtSvg --exclude-module PyQt6 --exclude-module PyQt5 \

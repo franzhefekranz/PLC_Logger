@@ -18,8 +18,10 @@ Beim Beenden des Programms entsteht ein Teilbericht für den angefangenen Zeitra
 
 Von Hand: Logger › Analyse › „PDF-Bericht erstellen …“ für einen Zeitbereich der angezeigten Daten.
 
-Die PDF-Datei wird direkt geschrieben (``PdfWriter``: Standardschriften Helvetica, Vektorgrafik, komprimiert).
+Die PDF-Datei wird direkt geschrieben (``PdfWriter``: eingebettete Schrift DejaVu Sans Condensed als Teilmenge – alle
+Unicode-Zeichen –, fehlt die Schriftdatei: Helvetica; Vektorgrafik, komprimiert).
 """
+import hashlib
 import math
 import os
 import threading
@@ -281,8 +283,45 @@ class ReportAccumulator:
 
 
 # ---------------------------------------------------------------------------------------
-# PDF schreiben (minimal: Helvetica, Linien, Flächen, Text)
+# PDF schreiben (minimal: Schrift, Linien, Flächen, Text)
 # ---------------------------------------------------------------------------------------
+# Schrift: DejaVu Sans Condensed (normal, fett) aus dem Ordner „fonts“, als Teilmenge eingebettet – so erscheinen auch
+# Zeichen außerhalb von Windows-1252 (✓, Ω, Δ, Ł, ž …). Fehlen die Dateien, gilt die Standardschrift Helvetica (nur
+# Windows-1252, andere Zeichen über _SUBST ersetzt).
+FONT_FILES = (("DejaVuSansCondensed.ttf", "DejaVuSansCondensed"),
+              ("DejaVuSansCondensed-Bold.ttf", "DejaVuSansCondensed-Bold"))
+_FONTS = None
+
+
+def _ttf():
+    """(normal, fett) als plc_ttf.TrueTypeFont oder None (Schriftdateien fehlen/unlesbar: Helvetica)."""
+    global _FONTS
+    if _FONTS is None:
+        try:
+            from plc_common import bundled_file
+            from plc_ttf import TrueTypeFont
+            paths = [bundled_file(os.path.join("fonts", f)) for f, _n in FONT_FILES]
+            _FONTS = tuple(TrueTypeFont(p, n) for p, (_f, n) in zip(paths, FONT_FILES)) if all(paths) else ()
+        except Exception:                                   # defekte Datei: lieber Helvetica als kein Bericht
+            _FONTS = ()
+    return _FONTS or None
+
+
+def _glyphs(font, text):
+    """Text -> [(Glyphnummer, Zeichen)] für eine eingebettete Schrift; fehlende Zeichen über _SUBST ersetzt, sonst
+    „?“. Zeilenumbrüche und Tabulatoren werden zu Leerzeichen."""
+    out = []
+    for ch in str(text).replace("\r", "").replace("\n", " ").replace("\t", " "):
+        g = font.glyph(ch)
+        if g:
+            out.append((g, ch))
+            continue
+        sub = ch.translate(_SUBST)
+        for c in (sub if sub != ch else "?"):
+            out.append((font.glyph(c) or font.glyph("?"), c))
+    return out
+
+
 # Zeichenbreiten von Helvetica (1/1000 der Schriftgröße) für ASCII 32..126; übrige Zeichen ~ 556.
 _HW = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556,
        556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
@@ -291,16 +330,20 @@ _HW = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278
        500, 500, 500, 334, 260, 334, 584]
 
 
-# Zeichen, die Windows-1252 (Kodierung der Standardschrift) nicht kennt, sonst stünde im PDF „?“
+# Ersatz für Zeichen, die die Schrift nicht kennt (Helvetica: alles außerhalb von Windows-1252), sonst stünde im PDF „?“
 _SUBST = str.maketrans({"Δ": "Delta ", "≤": "<=", "≥": ">=", "≠": "!=", "≈": "~", "→": "->", "←": "<-", "↔": "<->",
                         "−": "-", "Ω": "Ohm", "✓": "OK", "✔": "OK", "✗": "X", "✘": "X", "⚠": "!", "▶": ">",
                         "■": "#", "●": "*", "○": "o", "↻": "", "＋": "+"})
 
 
 def text_width(text, size, bold=False):
-    """Breite eines Textes in Punkt (aus der Breitentabelle von Helvetica; fett etwa 6 % breiter) – für Ausrichtung und
-    Kürzen.
+    """Breite eines Textes in Punkt (aus den Zeichenbreiten der eingebetteten Schrift; ohne sie aus der Breitentabelle
+    von Helvetica, fett etwa 6 % breiter) – für Ausrichtung und Kürzen.
     """
+    fonts = _ttf()
+    if fonts:
+        f = fonts[1 if bold else 0]
+        return sum(f.advance[g] for g, _c in _glyphs(f, text)) * size / f.units
     text = str(text).translate(_SUBST)
     w = sum(_HW[ord(c) - 32] if 32 <= ord(c) <= 126 else 556 for c in text)
     return w * size / 1000.0 * (1.06 if bold else 1.0)
@@ -504,6 +547,8 @@ class PdfWriter:
         self.pages = []
         self.cur = None
         self.images = []                                  # eingebettete Bilder (PdfImage), Namen /Im0, /Im1 …
+        self.fonts = _ttf()                               # eingebettete Schriften (normal, fett) oder None
+        self.used = ({}, {})                              # je Schrift: benutzte Glyphe -> Zeichen (Teilmenge, ToUnicode)
 
     def new_page(self):
         """Neue Seite beginnen; die folgenden Zeichenbefehle gehen auf sie."""
@@ -515,12 +560,51 @@ class PdfWriter:
         self.cur.append(s)
 
     def text(self, x, y, s, size=9, bold=False, color="#000000", align="left"):
-        """Text an (x, y) schreiben (Grundlinie), links-, rechtsbündig oder zentriert; F1 = Helvetica, F2 = fett."""
+        """Text an (x, y) schreiben (Grundlinie), links-, rechtsbündig oder zentriert; F1 = normal, F2 = fett."""
         if align != "left":
             w = text_width(s, size, bold)
             x -= w if align == "right" else w / 2
-        self._op(f"BT /{'F2' if bold else 'F1'} {size:.2f} Tf {_color(color)} rg {x:.2f} {y:.2f} Td (".encode()
-                 + _pdf_text(s) + b") Tj ET")
+        head = f"BT /{'F2' if bold else 'F1'} {size:.2f} Tf {_color(color)} rg {x:.2f} {y:.2f} Td ".encode()
+        if self.fonts:
+            k = 1 if bold else 0
+            gl = _glyphs(self.fonts[k], s)
+            for g, c in gl:
+                self.used[k].setdefault(g, c)
+            self._op(head + b"<" + "".join("%04X" % g for g, _c in gl).encode() + b"> Tj ET")
+        else:
+            self._op(head + b"(" + _pdf_text(s) + b") Tj ET")
+
+    def _font_objects(self, add, k):
+        """Objekte einer eingebetteten Schrift (Teilmenge, Breiten, ToUnicode) anlegen -> Nummer des Type0-Fonts."""
+        font, used = self.fonts[k], self.used[k]
+        gids = sorted(used)
+        tag = "".join(chr(65 + (b % 26)) for b in hashlib.md5(repr(gids).encode()).digest()[:6])
+        name = f"{tag}+{font.name}".encode()
+        data = font.subset(gids)
+        comp = zlib.compress(data)
+        ff = add(b"<< /Length %d /Length1 %d /Filter /FlateDecode >>\nstream\n" % (len(comp), len(data)) + comp
+                 + b"\nendstream")
+        sc = lambda v: round(v * 1000.0 / font.units)                    # noqa: E731
+        desc = add(b"<< /Type /FontDescriptor /FontName /%s /Flags 32 /FontBBox [%d %d %d %d] /ItalicAngle 0 "
+                   b"/Ascent %d /Descent %d /CapHeight %d /StemV %d /FontFile2 %d 0 R >>"
+                   % (name, *[sc(v) for v in font.bbox], sc(font.ascent), sc(font.descent), sc(font.cap_height),
+                      120 if k else 80, ff))
+        widths = b" ".join(b"%d [%d]" % (g, round(font.width(g))) for g in gids)
+        cid = add(b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /%s /CIDSystemInfo << /Registry (Adobe) "
+                  b"/Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW 1000 /W [%s] "
+                  b"/CIDToGIDMap /Identity >>" % (name, desc, widths))
+        # ToUnicode: Glyphe -> Zeichen, damit Text im PDF kopiert und durchsucht werden kann
+        pairs = ["<%04X> <%s>" % (g, used[g].encode("utf-16-be").hex().upper()) for g in gids]
+        chunks = ["%d beginbfchar\n%s\nendbfchar" % (len(pairs[i:i + 100]), "\n".join(pairs[i:i + 100]))
+                  for i in range(0, len(pairs), 100)]
+        cmap = ("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) "
+                "/Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n"
+                "1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n" + "\n".join(chunks)
+                + "\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend").encode()
+        cz = zlib.compress(cmap)
+        tu = add(b"<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(cz) + cz + b"\nendstream")
+        return add(b"<< /Type /Font /Subtype /Type0 /BaseFont /%s /Encoding /Identity-H /DescendantFonts [%d 0 R] "
+                   b"/ToUnicode %d 0 R >>" % (name, cid, tu))
 
     def line(self, x0, y0, x1, y1, color="#000000", width=0.5, dash=None):
         """Gerade Linie von (x0, y0) nach (x1, y1), optional gestrichelt ``dash=(Strich, Lücke)``."""
@@ -571,8 +655,12 @@ class PdfWriter:
             """Objekt anhängen -> seine Nummer (1-basiert, wie im PDF verwendet)."""
             objs.append(data)
             return len(objs)
-        font1 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
-        font2 = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+        if self.fonts:
+            fids = [self._font_objects(add, k) if self.used[k] else None for k in (0, 1)]
+        else:
+            fids = [add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"),
+                    add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")]
+        font_res = b" ".join(b"/F%d %d 0 R" % (k + 1, n) for k, n in enumerate(fids) if n)
         img_ids = [add(img.obj) for img in self.images]
         xobj = (b" /XObject << " + b" ".join(b"/Im%d %d 0 R" % (k, n) for k, n in enumerate(img_ids)) + b" >>"
                 if img_ids else b"")
@@ -586,11 +674,13 @@ class PdfWriter:
         pages_id = add(b"")
         for pid, cid in zip(page_ids, content_ids):
             objs[pid - 1] = (b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R "
-                             b"/Resources << /Font << /F1 %d 0 R /F2 %d 0 R >>%s >> >>"
-                             % (pages_id, self.W, self.H, cid, font1, font2, xobj))
+                             b"/Resources << /Font << %s >>%s >> >>"
+                             % (pages_id, self.W, self.H, cid, font_res, xobj))
         objs[pages_id - 1] = (b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % p for p in page_ids)
                               + b"] /Count %d >>" % len(page_ids))
-        info = add(b"<< /Title (" + _pdf_text(title) + b") /Producer (PLC Datenlogger) /CreationDate (D:"
+        # Titel als UTF-16 (mit BOM): Umlaute und Sonderzeichen auch in den Dokumenteigenschaften
+        info = add(b"<< /Title <FEFF" + str(title).encode("utf-16-be").hex().upper().encode() + b"> "
+                   b"/Producer (PLC Datenlogger) /CreationDate (D:"
                    + datetime.now().strftime("%Y%m%d%H%M%S").encode() + b") >>")
         catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
