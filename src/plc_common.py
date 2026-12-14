@@ -383,6 +383,7 @@ class Variable:
     show_value: bool = True   # in der Werteanzeige/Lineal-Tabelle aufführen
     chart: int = 0            # Index des Diagramms (0-basiert)
     axis: int = 0             # Index der Y-Achse innerhalb des Diagramms (0-basiert)
+    extra: list = field(default_factory=list)   # zusätzlich anzeigen in: [(Diagramm, Achse)] (0-basiert)
     bar: bool = True          # schmaler Balken für den Aktualwert
     formula: str = ""         # nicht leer: berechnete Variable (Tag/Typ ohne Bedeutung)
     block: str = ""           # Name des Blocks, zu dem die Variable gehört (Blocklesemodus)
@@ -769,6 +770,25 @@ def write_config_store(cp, path, blocks_from=None):
 # ---------------------------------------------------------------------------------------
 # Abschnitte:  [Verbindung]  [Diagramme] [DiagrammN] [DiagrammN_AchseM]  [Variablen] [VarN]  [Bloecke] [BlockN]
 NO_LOGO = "-"          # Eintrag im Feld „Logo“: gar kein Logo (leer = mitgeliefertes Herstellerlogo)
+
+
+def parse_extra_charts(text, charts, own=None):
+    """Weitere Diagramme einer Variable aus dem Text der Datei („2,1; 3,2“ = Diagramm 2 Achse 1 und Diagramm 3 Achse 2,
+    1-basiert) -> [(Diagramm, Achse)] 0-basiert; ungültige, doppelte und die eigene Zuordnung ``own`` entfallen."""
+    out = []
+    for part in str(text or "").split(";"):
+        try:
+            c, a = (int(x) - 1 for x in part.split(","))
+        except ValueError:
+            continue
+        if 0 <= c < len(charts) and 0 <= a < len(charts[c].axes) and (c, a) != own and (c, a) not in out:
+            out.append((c, a))
+    return out
+
+
+def format_extra_charts(extra):
+    """[(Diagramm, Achse)] 0-basiert -> Text der Datei („2,1; 3,2“)."""
+    return "; ".join(f"{c + 1},{a + 1}" for c, a in extra)
 
 
 def bundled_file(name: str) -> str:
@@ -1173,6 +1193,7 @@ def load_config(path: str = None, alle: bool = False):
             show_value=s.getboolean("wert_anzeigen", True),
             chart=chart,
             axis=axis,
+            extra=parse_extra_charts(s.get("weitere_diagramme", ""), charts, (chart, axis)),
             bar=s.getboolean("balken", True),
             formula=s.get("formel", ""),
             plc=min(max(s.getint("steuerung", 1) - 1, 0), len(plcs) - 1),
@@ -1243,6 +1264,7 @@ def save_config(conn: dict, charts, variables, path: str = None, blocks=(), plcs
             "name": v.name, "adresse": v.address, "typ": v.dtype,
             "farbe": v.color, "wert_anzeigen": "1" if v.show_value else "0",
             "diagramm": str(v.chart + 1), "achse": str(v.axis + 1),
+            **({"weitere_diagramme": format_extra_charts(v.extra)} if v.extra else {}),
             "balken": "1" if v.bar else "0",
             "formel": " ".join(v.formula.split()),
             "steuerung": str(v.plc + 1),

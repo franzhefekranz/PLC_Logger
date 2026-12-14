@@ -854,6 +854,8 @@ der Konfiguration und werden mitgespeichert. **Entfernen** löscht nur markierte
 sichtbare Zeilen. Eine neu angelegte Variable, die nicht zum Filter passt, setzt
 den Filter zurück.
 
+.. _zuordnung-dnd:
+
 Zuordnung per Drag & Drop
 ----------------------------------------------------------------------
 
@@ -864,6 +866,15 @@ Variablen können im Baum mit der Maus verschoben werden:
   damit das Diagramm) der Zielvariable.
 * **Auf ein Diagramm ziehen:** Die Variable wird der ersten Y-Achse dieses
   Diagramms zugeordnet.
+* **Mit gedrückter Strg-Taste ziehen:** Die Variable wird dort **zusätzlich**
+  angezeigt; ihre Zuordnung bleibt. Der Baum zeigt sie unter der weiteren Achse
+  kursiv mit dem Zusatz *(zusätzlich)*. Ebenso über Rechtsklick auf die Variable ›
+  **Zusätzlich anzeigen in** (Häkchen je Diagramm und Achse); Rechtsklick auf den
+  kursiven Eintrag › **Hier nicht mehr anzeigen** (oder *Entfernen*) nimmt sie dort
+  wieder heraus. Ein Signal lässt sich so in beliebig vielen Diagrammen zeigen; es
+  wird nur einmal gelesen und aufgezeichnet. Die Variablenliste (Export/Import)
+  führt die weiteren Ziele in der Spalte *Weitere Diagramme*
+  (``Diagramm › Achse; …``).
 
 Die Auswahlliste *Diagramm › Y-Achse* in der Tabelle und der Baum sind immer
 synchron.
@@ -1592,7 +1603,9 @@ Erläuterungen:
   der erste Index (nur ``tia``/``clx``).
 * ``treiberdaten`` enthält treibereigene Angaben als Objekt (z. B. die Pfade der
   S7-DB-Quellen).
-* ``diagramm``, ``achse`` und ``steuerung`` sind Nummern ab 1.
+* ``diagramm``, ``achse`` und ``steuerung`` sind Nummern ab 1; ``weitere_diagramme``
+  (nur wenn gesetzt) nennt weitere Ziele als ``"Diagramm,Achse; Diagramm,Achse"``,
+  z. B. ``"2,1; 3,2"``.
 * ``seite_anordnung`` ist leer (automatisch), ``untereinander``,
   ``nebeneinander`` oder ``raster``; ``raster_spalten: 0`` wählt die Spaltenzahl
   automatisch.
@@ -2892,6 +2905,17 @@ Legende öffnet ein Menü mit *Kurve ausblenden* bzw. *Kurve einblenden* sowie
 *Alle Kurven dieses Diagramms einblenden*. Ausgeblendete Kurven erscheinen in
 der Legende grau mit dem Zusatz *(aus)*. Das Häkchen in der Wertetabelle bleibt
 damit synchron. Die Auswahl bleibt beim Wechseln der Anordnung erhalten.
+
+**Signal zusätzlich in einem anderen Diagramm:** Eine Zeile der **Werteanzeige**
+(am Namen) oder einen Eintrag der **Legende** mit der Maus auf ein anderes Diagramm
+ziehen – die Variable erscheint dort zusätzlich, mit einer eigenen Y-Achse (Name und
+Skalierung wie in ihrem Diagramm), und läuft sofort mit; offline bleiben Ausschnitt
+und Lineale erhalten. Rechtsklick auf den Legendeneintrag › **Aus diesem Diagramm
+entfernen** nimmt sie wieder heraus. Gezogen werden nur Variablen der Konfiguration;
+die Zuordnungen werden beim Beenden in der Konfigurationsdatei gemerkt (Abschnitt
+``fenster``). Dauerhaft und auf eine bestimmte Achse legt man sie im
+Konfigurationsprogramm fest (`Zuordnung per Drag & Drop <zuordnung-dnd_>`__, mit
+Strg). Webserver und PDF-Bericht zeigen jede Variable nur in ihrem eigenen Diagramm.
 
 .. _screenshots:
 

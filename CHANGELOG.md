@@ -22,6 +22,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ### Neu
 
+- Ein Signal in mehreren Diagrammen: Im Logger eine Zeile der Werteanzeige oder einen Legendeneintrag auf ein anderes
+  Diagramm ziehen – die Variable erscheint dort zusätzlich (eigene Y-Achse mit Name und Skalierung der Herkunft),
+  Rechtsklick auf den Legendeneintrag entfernt sie; gemerkt im Abschnitt `fenster`. Im Konfigurationsprogramm dauerhaft
+  auf eine bestimmte Achse: im Baum mit Strg ziehen oder Rechtsklick › *Zusätzlich anzeigen in* (kursive Einträge
+  *(zusätzlich)*); in der Datei Schlüssel `weitere_diagramme` der Variable, in der Variablenliste Spalte *Weitere
+  Diagramme*. Gelesen und aufgezeichnet wird das Signal nur einmal.
 - Logger: Diagramme lassen sich per Drag & Drop auch auf eine andere Seite verschieben (Titelzeile auf die Titelzeile
   eines Diagramms dort oder auf die freie Fläche der Seite ziehen; für Seiten in anderen Tabs Rechtsklick auf die
   Titelzeile › *Auf Seite verschieben*). Kurven, Daten und Zoom bleiben, eine leere Seite wird ausgeblendet; die

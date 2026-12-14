@@ -72,6 +72,7 @@ ROLE_UID = Qt.ItemDataRole.UserRole.value
 ROLE_KIND = ROLE_UID + 1   # "chart" | "axis" | "var"
 ROLE_CI = ROLE_UID + 2     # Diagramm-Index
 ROLE_AI = ROLE_UID + 3     # Achsen-Index
+ROLE_EXTRA = ROLE_UID + 4  # weitere Diagramme der Variable: [[Diagramm, Achse]] (0-basiert, im Namen-Element)
 
 # Spalten der Variablentabelle (Nummern) und ihre Überschriften.
 # Spalten der Variablentabelle
@@ -79,7 +80,7 @@ ROLE_AI = ROLE_UID + 3     # Achsen-Index
 # Spalten der Variablenliste für Import/Export (CSV/Excel). Die Kopfzeile bleibt in jeder Sprache deutsch, damit
 # Dateien austauschbar sind; beim Import zählt nur der Spaltenname (Reihenfolge und Groß-/Kleinschreibung egal).
 VAR_IO_COLS = ["Name", "Steuerung", "Diagramm", "Y-Achse", "Adresse", "Typ", "Farbe", "Aufzeichnen", "Anzeigen",
-               "Werteanzeige", "Balken", "Formel"]
+               "Werteanzeige", "Balken", "Formel", "Weitere Diagramme"]
 VAR_COLS = [tr("Name"), tr("Steuerung"), tr("Diagramm › Y-Achse"), tr("Adresse"), tr("Typ"),
             tr("Farbe"), tr("Aufzeichnen"), tr("Anzeigen"), tr("Werteanzeige"), tr("Balken"), tr("Testwert"),
             tr("Formel")]
@@ -112,6 +113,8 @@ class AssignTree(QTreeWidget):
     sondern als Signal gemeldet; die Tabelle ist die einzige Datenquelle."""
     # Wird beim Ablegen gesendet: IDs der verschobenen Variablen, Ziel-Diagramm, Ziel-Achse.
     moved = Signal(list, int, int)   # uids, Diagramm-Index, Achsen-Index
+    # Mit gedrückter Strg-Taste abgelegt: Variablen dort zusätzlich anzeigen (die Zuordnung bleibt).
+    copied = Signal(list, int, int)  # uids, Diagramm-Index, Achsen-Index
 
     def __init__(self):
         """Baum ohne Kopfzeile; Einträge lassen sich einzeln ziehen und im selben Baum ablegen."""
@@ -146,7 +149,10 @@ class AssignTree(QTreeWidget):
         # Qt soll nach dem Ablegen NICHT selbst Einträge entfernen (bei MoveAction würde es die Quelle löschen).
         event.setDropAction(Qt.DropAction.CopyAction)  # Qt soll nichts selbst entfernen
         event.accept()
-        self.moved.emit(uids, ci, ai)
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.copied.emit(uids, ci, ai)
+        else:
+            self.moved.emit(uids, ci, ai)
 
 
 # Hauptfenster des Konfigurationsprogramms.
@@ -417,6 +423,9 @@ class ConfigWindow(QMainWindow):
         self.tree = AssignTree()
         self.tree.itemSelectionChanged.connect(self.on_tree_select)
         self.tree.moved.connect(self.on_moved)
+        self.tree.copied.connect(self.on_copied)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self.tree_menu)
 
         # Eigenschaften der Auswahl: Name, Seite (nur Diagramm), Auto-Skalierung und Y-Grenzen (nur Y-Achse).
         # Geändert wird erst nach Verlassen des Feldes (editingFinished) bzw. beim Umschalten des Kästchens.
@@ -1357,6 +1366,24 @@ class ConfigWindow(QMainWindow):
             child.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
                            | Qt.ItemFlag.ItemIsDragEnabled | Qt.ItemFlag.ItemIsDropEnabled)
             parent.addChild(child)
+            # zusätzlich angezeigt: kursiver Eintrag unter der weiteren Achse (Rechtsklick: entfernen)
+            for x in name_item.data(ROLE_EXTRA) or []:
+                p2 = axis_items.get(tuple(x))
+                if p2 is None or tuple(x) == self.assign_of_row(r):
+                    continue
+                ex = QTreeWidgetItem([name_item.text() + tr("  (zusätzlich)")])
+                font = ex.font(0)
+                font.setItalic(True)
+                ex.setFont(0, font)
+                ex.setForeground(0, QBrush(QColor("#777")))
+                ex.setToolTip(0, tr("Wird hier zusätzlich angezeigt; Rechtsklick oder Entfernen: nur hier nicht mehr"))
+                ex.setData(0, ROLE_KIND, "extra")
+                ex.setData(0, ROLE_UID, name_item.data(ROLE_UID))
+                ex.setData(0, ROLE_CI, x[0])
+                ex.setData(0, ROLE_AI, x[1])
+                ex.setIcon(0, swatch(self.table.cellWidget(r, C_COLOR).property("color")))
+                ex.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                p2.addChild(ex)
         # Blöcke erscheinen als eine Zeile unter ihrer Achse (nur Anzeige, nicht ziehbar).
         for bi, b in enumerate(self.blocks):       # Blöcke (nur Anzeige)
             parent = axis_items.get((b.chart, b.axis)) or axis_items[(0, 0)]
@@ -1415,6 +1442,52 @@ class ConfigWindow(QMainWindow):
         self.load_props()
 
     # Variablen wurden auf ein Ziel gezogen: Zuordnung in die Tabelle schreiben (Auswahllisten sind die Datenquelle).
+    def on_copied(self, uids, ci, ai):
+        """Nach Ziehen mit Strg: die Variablen zusätzlich im Ziel (Diagramm, Achse) anzeigen."""
+        for uid in uids:
+            self.set_extra(self.row_of_uid(uid), (ci, ai), True)
+        QTimer.singleShot(30, self.refresh_tree)
+
+    def set_extra(self, r, key, on):
+        """Weiteres Diagramm (Diagramm, Achse) einer Variablenzeile hinzufügen bzw. entfernen."""
+        if r < 0 or key not in self.flat():
+            return
+        item = self.table.item(r, C_NAME)
+        cur = [tuple(x) for x in item.data(ROLE_EXTRA) or []]
+        if on and key not in cur and key != self.assign_of_row(r):
+            cur.append(key)
+        elif not on and key in cur:
+            cur.remove(key)
+        else:
+            return
+        item.setData(ROLE_EXTRA, [list(x) for x in cur])
+
+    def tree_menu(self, pos):
+        """Rechtsklick im Baum: Variable zusätzlich in einem weiteren Diagramm anzeigen bzw. dort entfernen."""
+        it = self.tree.itemAt(pos)
+        kind = it.data(0, ROLE_KIND) if it is not None else None
+        if kind not in ("var", "extra"):
+            return
+        r = self.row_of_uid(it.data(0, ROLE_UID))
+        if r < 0:
+            return
+        menu = QMenu(self)
+        if kind == "extra":
+            key = (it.data(0, ROLE_CI), it.data(0, ROLE_AI))
+            menu.addAction(tr("Hier nicht mehr anzeigen")).triggered.connect(
+                lambda _=False: (self.set_extra(r, key, False), self.refresh_tree()))
+        else:
+            sub = menu.addMenu(tr("Zusätzlich anzeigen in"))
+            cur = {tuple(x) for x in self.table.item(r, C_NAME).data(ROLE_EXTRA) or []}
+            own = self.assign_of_row(r)
+            for key, label in zip(self.flat(), self.flat_labels()):
+                act = sub.addAction(label)
+                act.setCheckable(True)
+                act.setChecked(key in cur)
+                act.setEnabled(key != own)
+                act.toggled.connect(lambda on, k=key: (self.set_extra(r, k, on), self.refresh_tree()))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
+
     def on_moved(self, uids, ci, ai):
         """Nach Ziehen im Baum: die Variablen dem Ziel (Diagramm, Achse) zuordnen."""
         flat = self.flat()
@@ -1581,6 +1654,10 @@ class ConfigWindow(QMainWindow):
                 self.table.removeRow(r)
             self.refresh_tree()
             return
+        if kind == "extra":            # nur die zusätzliche Anzeige entfernen
+            self.set_extra(self.row_of_uid(it.data(0, ROLE_UID)), (it.data(0, ROLE_CI), it.data(0, ROLE_AI)), False)
+            self.refresh_tree()
+            return
         # Diagramm/Achse: Zuordnungen betroffener Variablen und Blöcke verschieben (entfernte Achse -> erste Achse des Diagramms;
         # entferntes Diagramm -> Diagramm 1) und Indizes nachfolgender Achsen/Diagramme um 1 verringern.
         assigns = self.assignments()
@@ -1601,6 +1678,21 @@ class ConfigWindow(QMainWindow):
                     a = 0 if a == ai else (a - 1 if a > ai else a)
                 new.append((c, a))
             del self.charts[ci].axes[ai]
+        # weitere Diagramme der Variablen: entfernte Ziele entfallen, nachfolgende rücken auf
+        for r in range(self.table.rowCount()):
+            item = self.table.item(r, C_NAME)
+            ex = []
+            for c, a in item.data(ROLE_EXTRA) or []:
+                if kind == "chart":
+                    if c == ci:
+                        continue
+                    c = c - 1 if c > ci else c
+                elif c == ci:
+                    if a == ai:
+                        continue
+                    a = a - 1 if a > ai else a
+                ex.append([c, a])
+            item.setData(ROLE_EXTRA, ex)
         self.prop_key = None
         self.set_assignments(new)
         self.load_props()
@@ -1625,6 +1717,7 @@ class ConfigWindow(QMainWindow):
         self.table.insertRow(r)
         name = QTableWidgetItem(v.name)
         name.setData(ROLE_UID, self._uid)
+        name.setData(ROLE_EXTRA, [list(x) for x in v.extra])
         self.table.setItem(r, C_NAME, name)
 
         # Steuerung, aus der die Variable gelesen wird.
@@ -2142,8 +2235,14 @@ class ConfigWindow(QMainWindow):
         """Variablentabelle -> Liste von Variable (mit Zuordnung zu Diagramm und Achse)."""
         t = self.table
         out = []
+        flat = set(self.flat())
         for r in range(t.rowCount()):
             ci, ai = self.assign_of_row(r)
+            extra = []
+            for x in t.item(r, C_NAME).data(ROLE_EXTRA) or []:
+                key = tuple(x)
+                if key in flat and key != (ci, ai) and key not in extra:
+                    extra.append(key)
             out.append(Variable(
                 name=t.item(r, C_NAME).text().strip(),
                 plc=t.cellWidget(r, C_PLC).currentIndex(),
@@ -2152,7 +2251,7 @@ class ConfigWindow(QMainWindow):
                 dtype="REAL" if t.item(r, C_FORMULA).text() else t.cellWidget(r, C_TYPE).currentText(),
                 color=t.cellWidget(r, C_COLOR).property("color"),
                 show_value=t.item(r, C_SHOW).checkState() == Qt.CheckState.Checked,
-                chart=ci, axis=ai,
+                chart=ci, axis=ai, extra=extra,
                 bar=t.item(r, C_BAR).checkState() == Qt.CheckState.Checked,
                 formula=t.item(r, C_FORMULA).text(),
                 record=t.item(r, C_REC).checkState() == Qt.CheckState.Checked,
@@ -2182,7 +2281,8 @@ class ConfigWindow(QMainWindow):
             rows.append([v.name, plcs[v.plc] if 0 <= v.plc < len(plcs) else "", chart.name, axis.name,
                          "" if v.formula else v.address, "" if v.formula else v.dtype, v.color,
                          "ja" if v.record else "nein", "ja" if v.display else "nein",
-                         "ja" if v.show_value else "nein", "ja" if v.bar else "nein", v.formula])
+                         "ja" if v.show_value else "nein", "ja" if v.bar else "nein", v.formula,
+                         "; ".join(f"{self.charts[c].name} › {self.charts[c].axes[a].name}" for c, a in v.extra)])
         try:
             write_table(path, VAR_IO_COLS, rows, sheet="Variablen")
         except Exception as e:
@@ -2263,6 +2363,14 @@ class ConfigWindow(QMainWindow):
             if plc_name and plc_name.casefold() not in plcs:
                 unknown_plc.add(plc_name)
             ci, ai = self._chart_axis_by_name(cell(row, "Diagramm"), cell(row, "Y-Achse"))
+            # weitere Diagramme: „Diagramm › Achse; Diagramm › Achse“ (fehlende werden angelegt)
+            extra = []
+            for part in cell(row, "Weitere Diagramme").split(";"):
+                if part.strip():
+                    c_name, _sep, a_name = part.partition("›")
+                    key = self._chart_axis_by_name(c_name.strip(), a_name.strip())
+                    if key != (ci, ai) and key not in extra:
+                        extra.append(key)
             formula = cell(row, "Formel")
             color = cell(row, "Farbe")
             if not QColor(color).isValid():
@@ -2271,7 +2379,7 @@ class ConfigWindow(QMainWindow):
                                 dtype="REAL" if formula else (cell(row, "Typ") or self.driver_of_plc(plc).default_type),
                                 color=color,
                                 show_value=flag(cell(row, "Werteanzeige"), True), bar=flag(cell(row, "Balken"), True),
-                                chart=ci, axis=ai, formula=formula,
+                                chart=ci, axis=ai, extra=extra, formula=formula,
                                 record=flag(cell(row, "Aufzeichnen"), True), display=flag(cell(row, "Anzeigen"), True)))
         self.set_assignments(assigns)
         # 2. Durchgang: Zeilen anlegen und den Baum einmal neu aufbauen.

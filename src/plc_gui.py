@@ -66,7 +66,7 @@ from pyqtgraph.graphicsItems.LegendItem import ItemSample
 
 # Eigene Module: Icon/Logo, Datenmodell, Aufzeichnungskern, Webserver, SVG-Export, Hilfsfunktionen.
 from plc_branding import app_icon, logos_pixmap, set_windows_app_id
-from plc_common import (BASE_DIR, LAYOUTS, PAGE_LAYOUTS, PALETTE, Chart, Variable, load_config,
+from plc_common import (BASE_DIR, LAYOUTS, PAGE_LAYOUTS, PALETTE, Axis, Chart, Variable, load_config,
                        load_plcs, logo_file, remember_config_path,
                         load_settings, program_command, save_settings)
 from plc_events import EventLog, event_log_path
@@ -156,6 +156,25 @@ class BarStrip(QWidget):
 # ------------------------------------------------------------------ Legende / Titelzeile
 # MIME-Typ für das Umordnen der Diagramme per Drag & Drop (Titelzeile).
 MIME_CHART = "application/x-s7chart"
+# MIME-Typ für eine Variable, die aus der Werteanzeige auf ein Diagramm gezogen wird (Inhalt: Variablen-Index).
+MIME_VAR = "application/x-plc-variable"
+
+
+class ValueTable(QTableWidget):
+    """Werteanzeige; eine Zeile (Variable) lässt sich auf ein Diagramm ziehen und dort zusätzlich anzeigen."""
+
+    def startDrag(self, _actions):
+        """Ziehen mit dem Variablen-Index der aktuellen Zeile (Spalte 0, UserRole) beginnen."""
+        item = self.item(self.currentRow(), 0)
+        vi = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        if vi is None:
+            return
+        drag = QDrag(self)
+        md = QMimeData()
+        md.setData(MIME_VAR, str(int(vi)).encode())
+        md.setText(item.text())
+        drag.setMimeData(md)
+        drag.exec(Qt.DropAction.CopyAction)
 
 
 # Muster in der Legende, das Mausklicks nicht selbst auswertet (siehe Klassenbeschreibung).
@@ -295,12 +314,26 @@ class CurveLegend(pg.LegendItem):
     """Legende mit Mausbedienung auf den Einträgen (Muster und Name):
     Linksklick = Kurve hervorheben, Rechtsklick = Menü (Kurve aus-/einblenden)."""
 
-    # on_menu(kurve, bildschirmposition): Rechtsklick; on_click(kurve): Linksklick.
-    def __init__(self, on_menu, on_click, **kwargs):
-        """Legende mit Rückrufen für Rechtsklick (Menü) und Linksklick (hervorheben)."""
+    # on_menu(kurve, bildschirmposition): Rechtsklick; on_click(kurve): Linksklick; on_drag(kurve): Eintrag gezogen.
+    def __init__(self, on_menu, on_click, on_drag=None, **kwargs):
+        """Legende mit Rückrufen für Rechtsklick (Menü), Linksklick (hervorheben) und Ziehen eines Eintrags (auf ein
+        anderes Diagramm: dort zusätzlich anzeigen)."""
         super().__init__(**kwargs)
         self.on_menu = on_menu
         self.on_click = on_click
+        self.on_drag = on_drag
+
+    def mouseDragEvent(self, ev):
+        """Eintrag mit der linken Taste gezogen: als Variable ziehen (auf ein anderes Diagramm); neben den Einträgen
+        verschiebt das Ziehen wie gewohnt die Legende."""
+        if ev.button() == Qt.MouseButton.LeftButton and self.on_drag is not None:
+            item = self._entry_at(ev.buttonDownScenePos())
+            if item is not None:
+                ev.accept()
+                if ev.isStart():
+                    self.on_drag(item)
+                return
+        super().mouseDragEvent(ev)
 
     # Findet den Eintrag, auf den geklickt wurde: Namensfeld oder Muster. None = daneben.
     def _entry_at(self, pos):
@@ -430,13 +463,17 @@ class ChartPanel(QWidget):
     visibility_changed = Signal(int, bool)   # Variablen-Index, sichtbar
     # Signal: Titelzeile 'src' wurde auf die Titelzeile 'dst' dieses Diagramms gezogen.
     dropped = Signal(int, int)               # (verschobenes Diagramm, Ziel-Diagramm)
+    # Signal: Variable aus der Werteanzeige auf dieses Diagramm gezogen bzw. zusätzliche Kurve wieder entfernt.
+    var_dropped = Signal(int, int)           # (Variablen-Index, Diagramm)
+    extra_removed = Signal(int, int)         # (Variablen-Index, Diagramm)
 
     # ci: Nummer des Diagramms; cfg: Chart (Name, Achsen); var_idx: Indizes der Variablen dieses Diagramms (in der
     # Gesamtliste); variables: Gesamtliste; show_bars: Balken anzeigen; bool_in_plot: BOOLs auch im Diagramm zeichnen;
     # bar_width: Breite der Balken in Pixeln (None = Vorgabe).
-    def __init__(self, ci, cfg, var_idx, variables, show_bars, bool_in_plot=False, bar_width=None):
+    def __init__(self, ci, cfg, var_idx, variables, show_bars, bool_in_plot=False, bar_width=None, axis_of=None):
         """Ein Diagramm: Titel, Plot mit einer ViewBox je Y-Achse, Legende, optional Balken; ``var_idx``: Indizes seiner
-        Variablen, ``bool_in_plot``: BOOL zusätzlich als Kurve."""
+        Variablen, ``bool_in_plot``: BOOL zusätzlich als Kurve; ``axis_of``: Achse je zusätzlich angezeigter Variable
+        (aus einem anderen Diagramm hierher gezogen, eigene Achse am Ende von ``cfg.axes``)."""
         super().__init__()
         self.user_visible = {}            # Variablen-Index -> vom Benutzer sichtbar geschaltet
         self.highlighted = None           # Variablen-Index der hervorgehobenen Kurve
@@ -454,6 +491,8 @@ class ChartPanel(QWidget):
         n_ax = len(cfg.axes)
         # Achse jeder Variable; ungültige Achsennummern werden auf den gültigen Bereich begrenzt.
         self.var_axis = {vi: min(max(variables[vi].axis, 0), n_ax - 1) for vi in var_idx}
+        self.extra = dict(axis_of or {})  # zusätzlich angezeigte Variablen -> Achse
+        self.var_axis.update({vi: min(max(a, 0), n_ax - 1) for vi, a in self.extra.items() if vi in self.var_axis})
 
         # Diagrammfläche mit Datums-/Zeitachse unten (die x-Werte sind Unix-Zeitstempel in Sekunden).
         self.plot = pg.PlotWidget(viewBox=ZoomViewBox(), axisItems={"bottom": pg.DateAxisItem()})
@@ -464,7 +503,7 @@ class ChartPanel(QWidget):
         pi = self.plot.plotItem
         # Eigene Legende (mit Klickbehandlung). Sie wird wie die pyqtgraph-Standardlegende in die ViewBox gehängt und beim
         # PlotItem registriert; die Einträge fügen wir unten selbst hinzu (Muster + Name je Variable).
-        self.legend = CurveLegend(self._legend_menu, self._legend_click, offset=(10, 10))
+        self.legend = CurveLegend(self._legend_menu, self._legend_click, self._legend_drag, offset=(10, 10))
         self.legend.setParentItem(pi.vb)
         pi.legend = self.legend
         # Hauptachse (Achse 0, links). Die Maus bedient im Online-Modus nichts; offline wird x freigegeben (MainWindow._apply_mode).
@@ -498,6 +537,10 @@ class ChartPanel(QWidget):
             self.axis_items.append(ax)
         # Bei jeder Größenänderung die zusätzlichen ViewBoxen an die Hauptfläche anpassen.
         main_vb.sigResized.connect(self._update_views)
+        # Variablen aus der Werteanzeige annehmen: die Diagrammfläche gibt Ziehvorgänge an dieses Widget weiter.
+        self.setAcceptDrops(True)
+        self.plot.setAcceptDrops(False)
+        self.plot.viewport().setAcceptDrops(False)
 
         # --- Kurven. Die Legendeneinträge legen wir selbst an (eigene Muster-Items); deshalb
         #     bekommen die Kurven keinen Namen, sonst würde PlotItem sie zusätzlich eintragen.
@@ -776,6 +819,25 @@ class ChartPanel(QWidget):
         self.bars.setVisible(flag and bool(self.bar_idx))
 
     # Titelzeile nur zeigen, wenn die Seite mehrere Diagramme enthält (sonst steht der Name schon im Tab).
+    def dragEnterEvent(self, ev):
+        """Variablen aus der Werteanzeige annehmen."""
+        if ev.mimeData().hasFormat(MIME_VAR):
+            ev.acceptProposedAction()
+
+    def dragMoveEvent(self, ev):
+        """Variablen aus der Werteanzeige annehmen (während des Ziehens)."""
+        if ev.mimeData().hasFormat(MIME_VAR):
+            ev.acceptProposedAction()
+
+    def dropEvent(self, ev):
+        """Variable abgelegt: dem Hauptfenster melden (es zeigt sie hier zusätzlich an)."""
+        try:
+            vi = int(bytes(ev.mimeData().data(MIME_VAR)).decode())
+        except ValueError:
+            return
+        ev.acceptProposedAction()
+        self.var_dropped.emit(vi, self.ci)
+
     def title_visible(self, flag):
         """Titelzeile ein/aus (z. B. bei nur einem Diagramm im Tab)."""
         self.title.setVisible(flag)
@@ -786,6 +848,18 @@ class ChartPanel(QWidget):
         return next((v for v, c in self.curves.items() if c is item), None)
 
     # Rechtsklick-Menü der Legende: Kurve ein-/ausblenden bzw. alle Kurven dieses Diagramms einblenden.
+    def _legend_drag(self, item):
+        """Legendeneintrag ziehen: Variable auf ein anderes Diagramm ziehen (dort zusätzlich anzeigen)."""
+        vi = self._curve_vi(item)
+        if vi is None:
+            return
+        drag = QDrag(self)
+        md = QMimeData()
+        md.setData(MIME_VAR, str(vi).encode())
+        md.setText(self.vars[vi].name)
+        drag.setMimeData(md)
+        drag.exec(Qt.DropAction.CopyAction)
+
     def _legend_menu(self, item, pos):
         """Kontextmenü eines Legendeneintrags: ein-/ausblenden, hervorheben, Farbe …"""
         vi = self._curve_vi(item)
@@ -795,9 +869,12 @@ class ChartPanel(QWidget):
         shown = self.user_visible.get(vi, True)
         act = menu.addAction(tr("Kurve ausblenden") if shown else tr("Kurve einblenden"))
         act_all = menu.addAction(tr("Alle Kurven dieses Diagramms einblenden"))
+        act_rm = menu.addAction(tr("Aus diesem Diagramm entfernen")) if vi in self.extra else None
         # Menü an der Mausposition (Bildschirmkoordinaten) anzeigen und auf die Auswahl warten.
         chosen = menu.exec(QPoint(int(pos.x()), int(pos.y())))
-        if chosen is act:
+        if chosen is not None and chosen is act_rm:
+            self.extra_removed.emit(vi, self.ci)
+        elif chosen is act:
             self.set_curve_visible(vi, not shown)
         elif chosen is act_all:
             for v in self.curves:
@@ -1329,7 +1406,9 @@ class MainWindow(QMainWindow):
         self.lbl_time = QLabel("–")
         # Spalten: Variable, Wert (online aktuell / offline Lineal 1), Lineal 2, Differenz und offline die Kennwerte
         # zwischen den Linealen (Minimum, Maximum, Mittelwert, Standardabweichung).
-        self.table = QTableWidget(0, 8)
+        self.table = ValueTable(0, 8)
+        self.table.setDragEnabled(True)               # Zeile auf ein Diagramm ziehen: dort zusätzlich anzeigen
+        self.table.setDragDropMode(QTableWidget.DragDropMode.DragOnly)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setMinimumSectionSize(70)
@@ -1602,6 +1681,78 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.led_box)
         self.statusBar().showMessage(tr("Bereit"))
 
+    # ---------------- Variablen zusätzlich in anderen Diagrammen ----------------
+    def _extra_indices(self):
+        """Zusätzlich angezeigte Variablen: {Diagramm: [(Variablen-Index, Achse oder None)]}.
+
+        Aus der Konfiguration (``Variable.extra``: feste Achse des Zieldiagramms) und hierher gezogene (``self.extra``,
+        Namen; Achse None = eigene Achse mit Name und Skalierung der Herkunft). Einträge zu nicht mehr vorhandenen oder
+        ausgeblendeten Variablen/Diagrammen entfallen."""
+        out = {}
+        for vi, v in enumerate(self.vars):
+            if v.shown:
+                for c, a in v.extra:
+                    if 0 <= c < len(self.charts) and c != v.chart and all(x != vi for x, _a in out.get(c, [])):
+                        out.setdefault(c, []).append((vi, a))
+        vi_of = {}
+        for i, v in enumerate(self.vars):
+            vi_of.setdefault(v.name, i)
+        ci_of = {}
+        for i, c in enumerate(self.charts):
+            ci_of.setdefault(c.name, i)
+        for var, chart in self.extra:
+            vi, ci = vi_of.get(var), ci_of.get(chart)
+            if vi is None or ci is None or self.vars[vi].chart == ci or not self.vars[vi].shown:
+                continue
+            if all(x != vi for x, _a in out.get(ci, [])):
+                out.setdefault(ci, []).append((vi, None))
+        return out
+
+    def on_var_dropped(self, vi, ci):
+        """Variable aus der Werteanzeige auf Diagramm ``ci`` gezogen: dort zusätzlich anzeigen (eigene Achse mit Name und
+        Skalierung der Herkunftsachse; gemerkt in der Konfigurationsdatei, Abschnitt „fenster“)."""
+        if not (0 <= vi < len(self.vars) and 0 <= ci < len(self.charts)):
+            return
+        v, ch = self.vars[vi], self.charts[ci]
+        if v.chart == ci or any(x == vi for x, _a in self._extra_indices().get(ci, [])):
+            self.statusBar().showMessage(tr("„{0}“ wird in „{1}“ bereits angezeigt").format(v.name, ch.name), 5000)
+            return
+        self.extra.append((v.name, ch.name))
+        self._rebuild_keep_view()
+        self.statusBar().showMessage(tr("„{0}“ zusätzlich in „{1}“ angezeigt").format(v.name, ch.name), 5000)
+
+    def on_extra_removed(self, vi, ci):
+        """Zusätzlich angezeigte Variable aus Diagramm ``ci`` entfernen (Rechtsklick auf den Legendeneintrag)."""
+        key = (self.vars[vi].name, self.charts[ci].name)
+        if key not in [tuple(e) for e in self.extra]:      # in der Konfiguration festgelegt
+            self.statusBar().showMessage(tr("„{0}“ ist diesem Diagramm in der Konfiguration zugeordnet (ändern im "
+                                            "Konfigurationsprogramm: Rechtsklick auf den Eintrag im Baum)").format(key[0]), 8000)
+            return
+        self.extra = [e for e in self.extra if tuple(e) != key]
+        self._rebuild_keep_view()
+
+    def _rebuild_keep_view(self):
+        """Diagramme neu aufbauen und Daten, Zeitausschnitt und Lineale wie vorher zeigen."""
+        rulers, view = list(self.ruler_t), self.view_x
+        self._rebuild()
+        if len(self.t) == 0 or not self.master:
+            return
+        if self.online:
+            self.dirty = True
+            return
+        for i in range(len(self.curves)):
+            self.set_curve(i, self.t, self.y[i])
+        for i, p in self.copies:
+            self.set_curve(i, self.t, self.y[i], p.curves[i])
+        for p in self.panels:
+            self.set_view(p, *view)
+        self.view_x = view
+        for k, pos in enumerate(rulers):
+            if pos is not None:
+                self.set_rulers(k, pos)
+        self.update_bool_strips()
+        self.update_offline_values()
+
     def move_chart(self, ci, page, before_ci=-1):
         """Diagramm ``ci`` auf die Seite ``page`` (ChartPage) verschieben, vor das Diagramm ``before_ci`` (-1: ans
         Ende). Kurven, Daten, Zoom und Dock-Anordnung bleiben; die Seitenangabe des Diagramms ändert sich für diese
@@ -1664,6 +1815,8 @@ class MainWindow(QMainWindow):
         self.page_docks, self.panels = [], []
         self.dock_of_chart, self.panel_of_var = {}, {}
         self.curves = [None] * len(self.vars)
+        self.copies = []                         # zusätzlich angezeigte Kurven: (Variablen-Index, ChartPanel)
+        extra_of = self._extra_indices()
         self.master = None
         self.active = None
         self.synced = True
@@ -1675,14 +1828,34 @@ class MainWindow(QMainWindow):
         for ci, ch in enumerate(self.charts):
             # Variablen dieses Diagramms: alle, deren Diagramm-Index passt (Reihenfolge wie in der Konfiguration).
             idx = [i for i, v in enumerate(self.vars) if v.chart == ci and v.shown]
-            panel = ChartPanel(ci, ch, idx, self.vars, show_bars, self.act_boolplot.isChecked(),
-                               int(self.conn.get("balken_breite", 14) or 14))
+            # zusätzlich hierher gezogene Variablen: je Herkunftsachse eine eigene Achse (Name und Skalierung von dort)
+            cfg, axis_of, own = ch, {}, {}
+            for vi, ai in extra_of.get(ci, []):
+                v = self.vars[vi]
+                if ai is not None:                   # Konfiguration: Achse des Zieldiagramms
+                    axis_of[vi] = min(max(ai, 0), len(ch.axes) - 1)
+                    continue
+                src = self.charts[v.chart].axes if 0 <= v.chart < len(self.charts) and self.charts[v.chart].axes else []
+                key = (v.chart, min(max(v.axis, 0), len(src) - 1) if src else 0)
+                if key not in own:
+                    if cfg is ch:
+                        cfg = dataclasses.replace(ch, axes=list(ch.axes))
+                    cfg.axes.append(dataclasses.replace(src[key[1]]) if src else Axis(v.name))
+                    own[key] = len(cfg.axes) - 1
+                axis_of[vi] = own[key]
+            panel = ChartPanel(ci, cfg, idx + list(axis_of), self.vars, show_bars, self.act_boolplot.isChecked(),
+                               int(self.conn.get("balken_breite", 14) or 14), axis_of=axis_of)
+            panel.var_dropped.connect(self.on_var_dropped)
+            panel.extra_removed.connect(self.on_extra_removed)
             panel.apply_scaling(self.act_yauto.isChecked())
             self.panels.append(panel)
             # Kurven und Panel je Variable eintragen; vom Benutzer ausgeblendete Kurven (Namen in self.hidden) bleiben ausgeblendet.
             for vi, c in panel.curves.items():
-                self.curves[vi] = c
-                self.panel_of_var[vi] = panel
+                if vi in axis_of:
+                    self.copies.append((vi, panel))
+                else:
+                    self.curves[vi] = c
+                    self.panel_of_var[vi] = panel
                 if self.vars[vi].name in self.hidden:
                     panel.set_curve_visible(vi, False)
             # Legendeneinträge zunächst nur mit Name und Farbe (Werte folgen mit der ersten Messung).
@@ -1783,7 +1956,9 @@ class MainWindow(QMainWindow):
             r = self.table.rowCount()
             self.table.insertRow(r)
             name = QTableWidgetItem(v.name)
-            name.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+            name.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsSelectable
+                          | Qt.ItemFlag.ItemIsDragEnabled)
+            name.setToolTip(tr("Auf ein Diagramm ziehen, um die Variable dort zusätzlich anzuzeigen"))
             # Kontrollkästchen: angehakt = Kurve sichtbar (ausgeblendete Kurven bleiben abgehakt).
             name.setCheckState(Qt.CheckState.Unchecked if v.name in self.hidden
                                else Qt.CheckState.Checked)
@@ -2426,9 +2601,13 @@ class MainWindow(QMainWindow):
         """Häkchen in der Werteanzeige: Kurve ein-/ausblenden."""
         if item.column() == 0:
             i = item.data(Qt.ItemDataRole.UserRole)
+            flag = item.checkState() == Qt.CheckState.Checked
             panel = self.panel_of_var.get(i)
             if panel is not None:
-                panel.set_curve_visible(i, item.checkState() == Qt.CheckState.Checked)
+                panel.set_curve_visible(i, flag)
+            for vi, p in self.copies:            # auch in den Diagrammen, in denen sie zusätzlich steht
+                if vi == i:
+                    p.set_curve_visible(i, flag)
 
     def on_curve_visibility(self, vi, flag):
         """Kurve wurde (z. B. per Rechtsklick in der Legende) ein-/ausgeblendet: Tabelle nachziehen."""
@@ -2671,9 +2850,9 @@ class MainWindow(QMainWindow):
             self.enter_offline()
 
     # Daten einer Kurve setzen. BOOL-Kurven werden als Treppenlinie gezeichnet; 'finite' trennt die Linie bei fehlenden Werten (NaN).
-    def set_curve(self, i, tt, yy):
-        """Daten einer Kurve setzen; BOOL als Stufenlinie."""
-        c = self.curves[i]
+    def set_curve(self, i, tt, yy, c=None):
+        """Daten einer Kurve setzen (``c``: zusätzliche Kurve, sonst die im eigenen Diagramm); BOOL als Stufenlinie."""
+        c = self.curves[i] if c is None else c
         if c is None:
             return
         if self.vars[i].dtype == "BOOL":
@@ -2703,6 +2882,9 @@ class MainWindow(QMainWindow):
             c = self.curves[i]
             if c is not None and c.isVisible():      # unsichtbare Kurven (z. B. BOOL nur in der Legende) nicht neu setzen
                 self.set_curve(i, tt, yy[i])
+        for i, p in self.copies:
+            if p.curves[i].isVisible():
+                self.set_curve(i, tt, yy[i], p.curves[i])
         # Zeitachse jedes Diagramms: seine Fensterbreite, rechts der neueste Wert.
         for p, wp in zip(self.panels, widths):
             self.set_view(p, t_end - wp, t_end)
@@ -2728,6 +2910,8 @@ class MainWindow(QMainWindow):
         tt = self.t
         for i in range(len(self.curves)):
             self.set_curve(i, tt, self.y[i])
+        for i, p in self.copies:
+            self.set_curve(i, tt, self.y[i], p.curves[i])
         # Zeitgrenzen der Momentaufnahme: Grundlage der Scrollleisten-Berechnung.
         self.snap_t0, self.snap_t1 = float(tt[0]), float(tt[-1])
         self._block = True
@@ -2772,7 +2956,7 @@ class MainWindow(QMainWindow):
         """Zeitverlauf der BOOL-Streifen in den Legenden für den sichtbaren Bereich ihres Diagramms setzen."""
         if len(self.t) == 0:
             return
-        for vi, panel in self.panel_of_var.items():
+        for vi, panel in list(self.panel_of_var.items()) + self.copies:
             if self.vars[vi].dtype != "BOOL":
                 continue
             x0, x1 = panel.plot.getViewBox().viewRange()[0]
@@ -3342,6 +3526,8 @@ class MainWindow(QMainWindow):
         win = config_blocks(path).get("fenster") if path and self.client is None else None
         win = win if isinstance(win, dict) else {}
         self._states = {}
+        self.extra = [(e.get("variable", ""), e.get("diagramm", "")) for e in win.get("zusatzkurven", [])
+                      if isinstance(e, dict)]
         for entry in win.get("docks", []):
             try:
                 self._states[tuple(entry["seiten"])] = QByteArray.fromBase64(entry["zustand"].encode("ascii"))
@@ -3360,7 +3546,8 @@ class MainWindow(QMainWindow):
         return {"geometrie": b64(self.saveGeometry()),
                 "docks": [{"seiten": list(k), "zustand": b64(self._states[k])}
                           for k in order[:self.WINDOW_STATES_MAX]],
-                "demo": self.act_demo.isChecked()}
+                "demo": self.act_demo.isChecked(),
+                "zusatzkurven": [{"variable": var, "diagramm": chart} for var, chart in self.extra]}
 
     def save_window_block(self):
         """Fensteranordnung und Demo-Schalter in die Konfigurationsdatei schreiben (nur eigene, vorhandene Datei, nur bei

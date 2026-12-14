@@ -2997,3 +2997,19 @@ def test_pdf_embedded_font(tmp_path):
     tmp = tmp_path / "sub.ttf"
     tmp.write_bytes(sub)
     assert plc_ttf.TrueTypeFont(str(tmp)).num_glyphs == f.num_glyphs      # Teilmenge wieder lesbar
+
+
+def test_extra_charts_parse_and_roundtrip(tmp_path):
+    """Weitere Diagramme einer Variable: Text der Datei <-> [(Diagramm, Achse)], ungültige/doppelte/eigene entfallen;
+    Speichern und Laden behalten sie, ohne Eintrag fehlt der Schlüssel."""
+    import json
+    import plc_common as pc
+    charts = [pc.Chart(name="A"), pc.Chart(name="B", axes=[pc.Axis(), pc.Axis(name="2")])]
+    assert pc.parse_extra_charts("2,1; 2,2;2,2; 9,1; x; 1,1", charts, own=(0, 0)) == [(1, 0), (1, 1)]
+    assert pc.format_extra_charts([(1, 0), (1, 1)]) == "2,1; 2,2"
+    vs = [pc.Variable(name="a", address="DB1.DBD0", extra=[(1, 1)]), pc.Variable(name="b", address="DB1.DBD4")]
+    path = str(tmp_path / "k.json")
+    pc.save_config(pc.default_connection(), charts, vs, path)
+    doc = json.load(open(path, encoding="utf-8"))
+    assert doc["variablen"][0]["weitere_diagramme"] == "2,2" and "weitere_diagramme" not in doc["variablen"][1]
+    assert [v.extra for v in pc.load_config(path, alle=True)[2]] == [[(1, 1)], []]

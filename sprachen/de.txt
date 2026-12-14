@@ -1286,6 +1286,12 @@
 @   (nicht angezeigt)
 > 
 
+@   (zusätzlich)
+> 
+
+@ Wird hier zusätzlich angezeigt; Rechtsklick oder Entfernen: nur hier nicht mehr
+> 
+
 @  ({0} in anderen Diagrammen)
 > 
 
@@ -1296,6 +1302,12 @@
 > 
 
 @ , {0} nicht angezeigt
+> 
+
+@ Hier nicht mehr anzeigen
+> 
+
+@ Zusätzlich anzeigen in
 > 
 
 @ {0}: Ist {1}, Stell {2}
@@ -2410,6 +2422,9 @@
 @ Alle Kurven dieses Diagramms einblenden
 > 
 
+@ Aus diesem Diagramm entfernen
+> 
+
 @ Konfiguration
 > 
 
@@ -2587,6 +2602,15 @@
 @ Bereit
 > 
 
+@ „{0}“ wird in „{1}“ bereits angezeigt
+> 
+
+@ „{0}“ zusätzlich in „{1}“ angezeigt
+> 
+
+@ „{0}“ ist diesem Diagramm in der Konfiguration zugeordnet (ändern im Konfigurationsprogramm: Rechtsklick auf den Eintrag im Baum)
+> 
+
 @ „{0}“ auf Seite „{1}“ verschoben
 > 
 
@@ -2624,6 +2648,9 @@
 > 
 
 @ PID-Optimierung (im Konfigurationsprogramm beim Diagramm einschalten)
+> 
+
+@ Auf ein Diagramm ziehen, um die Variable dort zusätzlich anzuzeigen
 > 
 
 @ {0}: nicht verbunden ({1})

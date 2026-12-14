@@ -834,6 +834,8 @@ field has a yellow background while a filter is active. Hidden variables stay in
 configuration and are saved as well. **Remove** deletes only selected, visible rows. A
 newly created variable that does not match the filter resets the filter.
 
+.. _zuordnung-dnd:
+
 Assignment by drag & drop
 ----------------------------------------------------------------------
 
@@ -843,6 +845,13 @@ Variables can be moved in the tree with the mouse:
 * **Drop onto another variable:** the variable takes over the Y axis (and thus the
   chart) of the target variable.
 * **Drop onto a chart:** the variable is assigned to the first Y axis of this chart.
+* **Drag with the Ctrl key held:** the variable is shown there **additionally**; its
+  assignment stays. The tree shows it below the further axis in italics with the
+  addition *(additionally)*. The same via right-click on the variable › **Additionally
+  show in** (tick per chart and axis); right-click on the italic entry › **No longer show
+  here** (or *Remove*) takes it out again. A signal can thus be shown in any number of
+  charts; it is read and recorded only once. The variable list (export/import) holds
+  the further targets in the column *Weitere Diagramme* (``Chart › Axis; …``).
 
 The choice list *Chart › Y axis* in the table and the tree are always in sync.
 
@@ -1551,7 +1560,8 @@ Explanations:
   (drivers with arrays only).
 * ``treiberdaten`` contains driver-specific data as an object (e.g. the paths of the S7
   DB sources).
-* ``diagramm``, ``achse`` and ``steuerung`` are numbers starting at 1.
+* ``diagramm``, ``achse`` and ``steuerung`` are numbers starting at 1; ``weitere_diagramme``
+  (only if set) names further targets as ``"chart,axis; chart,axis"``, e.g. ``"2,1; 3,2"``.
 * ``seite_anordnung`` is empty (automatic), ``untereinander`` (stacked),
   ``nebeneinander`` (side by side) or ``raster`` (grid); ``raster_spalten: 0`` chooses the
   number of columns automatically.
@@ -2810,6 +2820,16 @@ removes the highlighting; clicking another name moves it.
 menu with *Hide curve* or *Show curve* and *Show all curves of this chart*. Hidden curves
 appear grey in the legend with the addition *(off)*. The tick in the value table stays
 in sync. The choice is kept when the layout changes.
+
+**Signal additionally in another chart:** drag a row of the **value display** (at the
+name) or an entry of the **legend** with the mouse onto another chart – the variable
+appears there additionally, with an own Y axis (name and scaling as in its chart), and
+runs along at once; offline the section and the rulers are kept. Right-click on the
+legend entry › **Remove from this chart** takes it out again. Only variables of the
+configuration can be dragged; the assignments are remembered in the configuration file
+when closing (section ``fenster``). Permanently and on a specific axis they are set in
+the configuration program (`Assignment by drag & drop <zuordnung-dnd_>`__, with Ctrl).
+Web server and PDF report show each variable only in its own chart.
 
 .. _screenshots:
 

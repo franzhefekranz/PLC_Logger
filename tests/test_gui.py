@@ -148,6 +148,46 @@ def test_logger_move_chart_between_pages(qt_log, demo_config):
     _close(w)
 
 
+def test_logger_variable_in_several_charts(qt_log, demo_config):
+    """Variable zusätzlich in anderen Diagrammen: aus der Konfiguration (feste Achse) und per Drag & Drop aus der
+    Werteanzeige/Legende (eigene Achse wie in der Herkunft); entfernen, gemerkt im Abschnitt „fenster“."""
+    import plc_common
+    import plc_gui
+    conn, charts, variables = plc_common.load_config(demo_config, alle=True)
+    plcs = plc_common.load_plcs(demo_config)
+    assert len(charts) >= 2
+    v0 = next(i for i, v in enumerate(variables) if v.chart == 0 and v.dtype != "BOOL" and not v.formula)
+    variables[v0].extra = [(1, 0)]
+    plc_common.save_config(conn, charts, variables, demo_config, plcs=plcs)
+    assert plc_common.load_config(demo_config, alle=True)[2][v0].extra == [(1, 0)]
+    w = plc_gui.MainWindow(demo_config, demo=True)
+    w.show()
+    w.act_run.setChecked(True)
+    wait(1500)
+    p1 = w.panels[1]
+    assert v0 in p1.curves and p1.var_axis[v0] == 0 and (v0, p1) in w.copies
+    n_axes = len(p1.axis_vbs)
+    # Drag & Drop: Variable aus Diagramm 1 auf Diagramm 2 (eigene Achse mit Name der Herkunft)
+    v1 = next(i for i, v in enumerate(w.vars) if v.chart == 0 and i != v0 and v.dtype != "BOOL")
+    w.panels[1].var_dropped.emit(v1, 1)
+    wait(300)
+    p1 = w.panels[1]
+    assert v1 in p1.curves and len(p1.axis_vbs) == n_axes + 1
+    assert p1.cfg.axes[-1].name == w.charts[0].axes[w.vars[v1].axis].name
+    assert len(p1.curves[v1].getData()[0] or []) > 0                    # Daten sofort da
+    w.panels[1].var_dropped.emit(v1, 1)                                 # doppelt: nichts
+    assert sum(1 for vi, _p in w.copies if vi == v1) == 1
+    w.panels[0].var_dropped.emit(v1, 0)                                 # eigenes Diagramm: nichts
+    assert all(p.ci != 0 for vi, p in w.copies if vi == v1)
+    assert w.window_block()["zusatzkurven"] == [{"variable": w.vars[v1].name, "diagramm": w.charts[1].name}]
+    w.panels[1].extra_removed.emit(v0, 1)                               # aus der Konfiguration: bleibt
+    w.panels[1].extra_removed.emit(v1, 1)
+    assert v1 not in w.panels[1].curves and v0 in w.panels[1].curves and not w.extra
+    w.act_run.setChecked(False)
+    w.dirty = False
+    _close(w)
+
+
 def test_logger_separate_time_axes_and_zoom(qt_log, demo_config):
     """Mausrad/Zoom wirken nur auf ein Diagramm (eigene Zeitachse), „Zeitachsen angleichen“ setzt alle gleich,
     Zoom-Rechteck vergrößert Zeit und Y-Achsen, „Zoom zurücksetzen“ stellt die Skalierung wieder her."""
@@ -214,6 +254,45 @@ def test_config_export_grafana(qt_log, demo_config, tmp_path):
     w.export_grafana()
     d = json.load(open(qt_log.file, encoding="utf-8"))
     assert d["__inputs"][0]["pluginId"] == "prometheus" and any(p["type"] == "timeseries" for p in d["panels"])
+    _close(w)
+
+
+def test_config_variable_extra_charts(qt_log, demo_config, tmp_path):
+    """Konfigurationsprogramm: Variable zusätzlich in weiteren Diagrammen (Strg-Ziehen, Kontextmenü), Anzeige im Baum,
+    Entfernen eines Diagramms passt die Ziele an, Export/Import und Speichern behalten sie."""
+    import plc_config
+    from plc_common import load_config
+    w = plc_config.ConfigWindow(demo_config)
+    assert len(w.charts) >= 2
+    uid = w.table.item(0, plc_config.C_NAME).data(plc_config.ROLE_UID)
+    own = w.assign_of_row(0)
+    target = next(k for k in w.flat() if k[0] != own[0])
+    w.on_copied([uid], *target)                                            # Strg-Ziehen im Baum
+    w.refresh_tree()
+    extras = []
+    stack = [w.tree.topLevelItem(i) for i in range(w.tree.topLevelItemCount())]
+    while stack:
+        it = stack.pop()
+        if it.data(0, plc_config.ROLE_KIND) == "extra":
+            extras.append((it.data(0, plc_config.ROLE_CI), it.data(0, plc_config.ROLE_AI)))
+        stack += [it.child(k) for k in range(it.childCount())]
+    assert extras == [target] and w.collect()[0].extra == [target]
+    w.set_extra(0, own, True)                                              # eigene Zuordnung: nicht zusätzlich
+    assert w.collect()[0].extra == [target]
+    qt_log.file = str(tmp_path / "vars.csv")
+    w.export_variables()
+    assert "Weitere Diagramme" in open(qt_log.file, encoding="utf-8-sig").readline()
+    w.save()
+    assert load_config(demo_config, alle=True)[2][0].extra == [target]
+    # Diagramm vor dem Ziel entfernen: Ziel rückt auf; Zieldiagramm entfernen: Eintrag entfällt
+    w.add_chart()
+    last = len(w.charts) - 1
+    w.set_extra(0, (last, 0), True)
+    w.refresh_tree()
+    w.tree.clearSelection()
+    w.tree.topLevelItem(target[0]).setSelected(True)
+    w.remove_selected()
+    assert w.collect()[0].extra == [(last - 1, 0)]
     _close(w)
 
 

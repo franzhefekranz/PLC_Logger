@@ -1286,6 +1286,12 @@
 @   (nicht angezeigt)
 >   (not displayed)
 
+@   (zusätzlich)
+>   (additionally)
+
+@ Wird hier zusätzlich angezeigt; Rechtsklick oder Entfernen: nur hier nicht mehr
+> Additionally shown here; right-click or remove: no longer here only
+
 @  ({0} in anderen Diagrammen)
 >  ({0} in other charts)
 
@@ -1297,6 +1303,12 @@
 
 @ , {0} nicht angezeigt
 > , {0} not displayed
+
+@ Hier nicht mehr anzeigen
+> No longer show here
+
+@ Zusätzlich anzeigen in
+> Additionally show in
 
 @ {0}: Ist {1}, Stell {2}
 > {0}: PV {1}, CV {2}
@@ -2410,6 +2422,9 @@
 @ Alle Kurven dieses Diagramms einblenden
 > Show all curves of this chart
 
+@ Aus diesem Diagramm entfernen
+> Remove from this chart
+
 @ Konfiguration
 > Configuration
 
@@ -2587,6 +2602,15 @@
 @ Bereit
 > Ready
 
+@ „{0}“ wird in „{1}“ bereits angezeigt
+> “{0}” is already shown in “{1}”
+
+@ „{0}“ zusätzlich in „{1}“ angezeigt
+> “{0}” additionally shown in “{1}”
+
+@ „{0}“ ist diesem Diagramm in der Konfiguration zugeordnet (ändern im Konfigurationsprogramm: Rechtsklick auf den Eintrag im Baum)
+> “{0}” is assigned to this chart in the configuration (change in the configuration program: right-click the entry in the tree)
+
 @ „{0}“ auf Seite „{1}“ verschoben
 > “{0}” moved to page “{1}”
 
@@ -2625,6 +2649,9 @@
 
 @ PID-Optimierung (im Konfigurationsprogramm beim Diagramm einschalten)
 > PID tuning (enable for the chart in the configuration program)
+
+@ Auf ein Diagramm ziehen, um die Variable dort zusätzlich anzuzeigen
+> Drag onto a chart to show the variable there additionally
 
 @ {0}: nicht verbunden ({1})
 > {0}: not connected ({1})
