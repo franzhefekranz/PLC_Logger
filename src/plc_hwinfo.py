@@ -238,10 +238,13 @@ def read_cpu(client):
     return out
 
 
-def read_hw(client, progress=None, cancel=None):
+def read_hw(client, progress=None, cancel=None, layout=None):
     """Hardware-Aufbau aus einer verbundenen S7-300/400 lesen (``client``: snap7.client.Client o. ä. mit
-    ``read_szl``). ``progress(text)`` meldet den Fortschritt, ``cancel()`` -> True bricht ab. -> HwInfo"""
-    hw = HwInfo(cpu=read_cpu(client))
+    ``read_szl``). ``progress(text)`` meldet den Fortschritt, ``cancel()`` -> True bricht ab. ``layout``: ein früheres
+    Ergebnis – dann werden nur dessen Racks und Systeme gelesen (Überwachung; ohne Suche über alle IDs). -> HwInfo"""
+    hw = HwInfo(cpu=layout.cpu if layout is not None else read_cpu(client))
+    racks = [r.number for r in layout.racks] if layout is not None else range(MAX_RACKS)
+    sys_ids = [x.sys_id for x in layout.systems] if layout is not None else list(DP_IDS) + list(PN_IDS)
 
     def say(text):
         if progress:
@@ -251,10 +254,13 @@ def read_hw(client, progress=None, cancel=None):
         return bool(cancel and cancel())
 
     say(tr("Zentrale Baugruppenträger …"))
-    for rack in range(MAX_RACKS):
+    for rack in racks:
         if stop():
             return hw
         res = _szl(client, 0x0D91, rack)
+        if (res is None or not res[1]) and layout is not None:      # Überwachung: kurz nicht lesbar -> alter Stand
+            hw.racks.append(next(r for r in layout.racks if r.number == rack))
+            continue
         if res is None or not res[1]:
             if rack == 0:
                 hw.notes.append(tr("Die CPU liefert keine Baugruppenliste (SZL 0x0D91) – S7-1200/1500 über PUT/GET "
@@ -262,11 +268,14 @@ def read_hw(client, progress=None, cancel=None):
                 break
             continue
         hw.racks.append(Station(number=rack, modules=parse_modules(*res)))
-    for sys_id in list(DP_IDS) + list(PN_IDS):
+    for sys_id in sys_ids:
         if stop():
             return hw
         say(tr("Systeme suchen … {0}").format(sys_id))
         conf = _szl(client, 0x0094, sys_id)
+        if (conf is None or not conf[1]) and layout is not None:
+            hw.systems.append(next(x for x in layout.systems if x.sys_id == sys_id))
+            continue
         if conf is None or not conf[1]:
             continue
         numbers = sorted(parse_station_bits(*conf))
@@ -288,6 +297,121 @@ def read_hw(client, progress=None, cancel=None):
                                            modules=parse_modules(*res, pn=sys_id >= 100) if res else []))
         hw.systems.append(system)
     return hw
+
+
+# ---------------------------------------------------------------------------------------
+# Signale den Baugruppen zuordnen (IO-Check)
+# ---------------------------------------------------------------------------------------
+MAX_SPAN = 64                        # höchstens so viele Byte gehören zu einer Baugruppe (bis zur nächsten Adresse)
+
+
+@dataclass
+class Place:
+    """Adressbereich einer Baugruppe: Bereich (E/A), Byte von … bis (ausschließlich), Ort und Störung ("" = OK)."""
+    io: str
+    start: int
+    end: int
+    where: str
+    fault: str = ""
+
+
+def places(hw):
+    """Adressbereiche aller Baugruppen mit Ein-/Ausgangsadresse -> [Place].
+
+    Die Systemzustandsliste nennt nur die Anfangsadresse; eine Baugruppe reicht bis zur nächsten Anfangsadresse desselben
+    Bereichs (höchstens MAX_SPAN Byte). Störung: Station ausgefallen/deaktiviert oder Baugruppe gestört."""
+    items = []
+    for r in hw.racks:
+        for m in r.modules:
+            if m.io and not m.kind:
+                where = tr("Baugruppenträger {0}, Steckplatz {1}").format(r.number, m.slot)
+                fault = "" if m.ok or m.deactivated else tr("Steckplatz {0}: {1}").format(m.slot, m.status_text())
+                items.append((m, where, fault))
+    for sysm in hw.systems:
+        short = ("PN {0}" if sysm.sys_id >= 100 else "DP {0}").format(sysm.sys_id)
+        for st in sysm.stations:
+            for m in st.modules:
+                if not m.io or m.kind:
+                    continue
+                where = tr("{0}, Station {1}, Steckplatz {2}").format(short, st.number, m.slot)
+                if st.deactivated or not st.present:
+                    fault = tr("Station {0} ({1}) {2}").format(st.number, short, st.status_text())
+                elif not m.ok and not m.deactivated:
+                    fault = tr("Station {0} ({1}), Steckplatz {2}: {3}").format(st.number, short, m.slot,
+                                                                              m.status_text())
+                else:
+                    fault = ""
+                items.append((m, where, fault))
+    out = []
+    for io in ("E", "A"):
+        mods = sorted((x for x in items if x[0].io == io), key=lambda x: x[0].address)
+        for k, (m, where, fault) in enumerate(mods):
+            nxt = next((n[0].address for n in mods[k + 1:] if n[0].address > m.address), m.address + MAX_SPAN)
+            out.append(Place(io, m.address, min(nxt, m.address + MAX_SPAN), where, fault))
+    return out
+
+
+def locate(plist, area, byte):
+    """Baugruppe zu einer Adresse (Bereich „E“/„A“, Byte) -> Place oder None."""
+    for p in plist:
+        if p.io == area and p.start <= byte < p.end:
+            return p
+    return None
+
+
+class HwMonitor:
+    """Hardware-Zustand von S7-300/400 im Hintergrund lesen (IO-Check): je Steuerung zuerst der ganze Aufbau, danach
+    alle ``interval_s`` nur dessen Racks und Systeme. Steuerungen ohne Baugruppenlisten (S7-1200/1500) werden nach dem
+    ersten Versuch nicht mehr gefragt. Ergebnis in ``results`` {Schlüssel: HwInfo}; ``version`` zählt die
+    Aktualisierungen. ``reader(ip, rack, slot, layout)`` ersetzt in Tests das Lesen."""
+
+    def __init__(self, targets, interval_s=15.0, reader=None):
+        """``targets``: {Schlüssel: (ip, rack, slot)}."""
+        import threading
+        self.targets = dict(targets)
+        self.interval_s = interval_s
+        self.reader = reader or (lambda ip, rack, slot, layout: _read_layout(ip, rack, slot, layout))
+        self.results, self.errors = {}, {}
+        self.version = 0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="hw-monitor", daemon=True)
+
+    def start(self):
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+
+    def _run(self):
+        while not self._stop.is_set() and self.targets:
+            for key, (ip, rack, slot) in list(self.targets.items()):
+                if self._stop.is_set():
+                    return
+                try:
+                    hw = self.reader(ip, rack, slot, self.results.get(key))
+                    self.errors.pop(key, None)
+                except Exception as e:
+                    self.errors[key] = str(e) or type(e).__name__
+                    continue
+                if not hw.racks and not hw.systems:          # keine Listen (S7-1200/1500): nicht weiter fragen
+                    self.targets.pop(key, None)
+                    continue
+                self.results[key] = hw
+                self.version += 1
+            self._stop.wait(self.interval_s)
+
+
+def _read_layout(ip, rack, slot, layout):
+    """Für HwMonitor: verbinden, lesen (mit bekanntem Aufbau nur dessen Teile), trennen."""
+    c = connect(ip, rack, slot)
+    try:
+        return read_hw(c, layout=layout)
+    finally:
+        try:
+            c.disconnect()
+        except Exception:
+            pass
 
 
 def connect(ip, rack=0, slot=2, timeout=3.0):

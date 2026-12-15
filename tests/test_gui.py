@@ -351,6 +351,40 @@ def test_hwinfo_dialog(qt_log, tmp_path):
     _close(w)
 
 
+def test_iocheck_hardware_watch(qt_log):
+    """IO-Check: „Hardware überwachen“ kennzeichnet Signale auf ausgefallenen Stationen bzw. gestörten Baugruppen mit ⛔
+    und nennt den Ort im Tooltip; Stoppen hebt die Kennzeichnung auf."""
+    import plc_hwinfo
+    import plc_iocheck as io
+    import plc_iocheck_dialog as d
+    from PySide6.QtCore import Qt
+    from plc_common import Plc
+    from test_logic import _hw_fake_client
+    hw = plc_hwinfo.read_hw(_hw_fake_client())
+    plc = Plc(name="S7-300", driver="s7", params={"ip": "192.0.2.10", "rack": 0, "slot": 2})
+    w = d.IoCheckWindow(plcs=[plc])
+    w.hw_reader = lambda ip, rack, slot, layout: hw
+    sigs = [io.IoSignal("E0.1"), io.IoSignal("A4.0", kind="DO"), io.IoSignal("E300.0"), io.IoSignal("E600.0")]
+    w.project.signals = sigs
+    w._rebuild()
+    assert w.chk_hw.isChecked() and w._options()["hw_watch"]
+    w.reader_signals = {0: sigs}
+    w._start_hw_watch([plc], w.reader_signals, False)
+    for _ in range(100):
+        if sigs[2].hw:
+            break
+        wait(30)
+    assert [s.hw for s in sigs] == ["", "Steckplatz 5: gestört", "Station 2 (PN 100) ausgefallen", ""]
+    assert d.value_text(sigs[2]).startswith("⛔") and sigs[0].hw_where == "Baugruppenträger 0, Steckplatz 4"
+    row = w.model.signals.index(sigs[2])
+    tip = w.model.data(w.model.index(row, d.COL["address"]), Qt.ItemDataRole.ToolTipRole)
+    assert "PN 100, Station 2" in tip and "ausgefallen" in tip
+    w._stop_hw_watch()
+    assert not any(s.hw or s.hw_where for s in sigs)
+    w.dirty = False
+    _close(w)
+
+
 def test_netpanel_touch(qapp, demo_config):
     """Netzwerk-Panel: Übersicht mit IP und Webserver-QR, feste Adresse per Zifferntastatur, WLAN verbinden."""
     import plc_netpanel

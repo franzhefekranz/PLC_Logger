@@ -23,6 +23,9 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   Steckplatz und Adresse. Zweiter Reiter: PROFINET-Teilnehmer im Netzsegment per DCP (Gerätename, IP, MAC, Familie;
   Windows braucht Npcap, Linux Administratorrechte). Ausgabe als Text (kopieren, speichern). Neue Module
   `plc_hwinfo`, `plc_hwinfo_dialog`; neue Abhängigkeit `pnio-dcp`.
+- IO-Check: **Hardware überwachen** (Werkzeugleiste, Vorgabe an): bei S7-300/400 beim Lesen alle 15 s Zustand von
+  Baugruppen und Stationen abfragen; Signale auf ausgefallenen/deaktivierten Stationen oder gestörten Baugruppen zeigen
+  ⛔ mit Grund statt des eingefrorenen Werts, der Tooltip nennt den Ort (Station, Steckplatz).
 
 ### Build
 

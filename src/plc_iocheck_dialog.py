@@ -233,6 +233,8 @@ def value_text(sig) -> str:
     """Wert eines Signals für Tabelle und Tooltip: digital 0/1, analog skaliert mit Einheit und Rohwert (dezimal, hex
     oder binär, siehe RAW_MODE); Lesefehler mit ⚠.
     """
+    if getattr(sig, "hw", ""):
+        return "⛔ " + sig.hw
     if sig.error and math.isnan(sig.value):
         return "⚠ " + sig.error
     if math.isnan(sig.value):
@@ -335,7 +337,7 @@ class SignalModel(QAbstractTableModel):
                 return QBrush(QColor(status_fg(s.status)))
             return None
         if role == Qt.ItemDataRole.DecorationRole and key == "value" and s.binary:
-            if math.isnan(s.value):
+            if math.isnan(s.value) or s.hw:
                 return QColor(LED_NONE) if s.error else None
             return QColor((LED_ON_IN if s.is_input else LED_ON_OUT) if s.value else LED_OFF)
         if role == Qt.ItemDataRole.ToolTipRole:
@@ -351,6 +353,10 @@ class SignalModel(QAbstractTableModel):
                     tip.append(f"<span style='color:#c62828'>⚠ {escape(fault)}</span>")
             if s.error:
                 tip.append(f"<span style='color:#c62828'>⚠ {escape(s.error)}</span>")
+            if s.hw_where:
+                tip.append(escape(tr("Hardware: {0}").format(s.hw_where)))
+            if s.hw:
+                tip.append(f"<span style='color:#c62828'>⛔ {escape(s.hw)}</span>")
             return "<br>".join(t for t in tip if t)
         if role == Qt.ItemDataRole.TextAlignmentRole and key == "nr":
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -1305,6 +1311,13 @@ class IoCheckWindow(QMainWindow):
                                        "neu gestartet"))
         self.chk_visible.toggled.connect(self._reading_filter_changed)
         tb.addWidget(self.chk_visible)
+        self.chk_hw = QCheckBox(tr("Hardware überwachen"))
+        self.chk_hw.setChecked(True)
+        self.chk_hw.setToolTip(tr("S7-300/400: beim Lesen alle 15 s den Zustand der Baugruppen und der Stationen am "
+                                  "PROFIBUS/PROFINET abfragen; Signale auf ausgefallenen Stationen oder gestörten "
+                                  "Baugruppen werden mit ⛔ gekennzeichnet (eigene Verbindung zur CPU)"))
+        self.chk_hw.toggled.connect(self._hw_watch_toggled)
+        tb.addWidget(self.chk_hw)
         act(tr("Hardware …"), self.show_hardware,
             tr("Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und "
                "PROFINET-Teilnehmer im Netz"))
@@ -1960,7 +1973,8 @@ class IoCheckWindow(QMainWindow):
     def _options(self):
         """Optionen für die Prüfstand-Datei."""
         return {"auto_ok": self.chk_auto.isChecked(), "tolerance": self.sp_tol.value(),
-                "only_open": self.chk_only_open.isChecked(), "read_visible": self.chk_visible.isChecked()}
+                "only_open": self.chk_only_open.isChecked(), "read_visible": self.chk_visible.isChecked(),
+                "hw_watch": self.chk_hw.isChecked()}
 
     def _options_changed(self, *_):
         """Optionen an den Tracker weitergeben."""
@@ -2076,6 +2090,7 @@ class IoCheckWindow(QMainWindow):
         self.sp_tol.setValue(float(proj.options.get("tolerance", 1.0)))
         self.chk_only_open.setChecked(bool(proj.options.get("only_open", True)))
         self.chk_visible.setChecked(bool(proj.options.get("read_visible", False)))
+        self.chk_hw.setChecked(bool(proj.options.get("hw_watch", True)))
         self.dirty = False
         self._rebuild()
         self._remember(path)
@@ -2453,6 +2468,70 @@ class IoCheckWindow(QMainWindow):
             self._select_in_view(sig)
 
     # ------------------------------------------------------------------ Lesen
+    # ------------------------------------------------------------------ Hardware überwachen (S7-300/400)
+    HW_INTERVAL_S = 15.0
+
+    def _start_hw_watch(self, plcs, groups, demo):
+        """Beim Lesen den Hardware-Zustand der S7-Steuerungen im Hintergrund abfragen (plc_hwinfo.HwMonitor)."""
+        self._stop_hw_watch()
+        if demo or not self.chk_hw.isChecked():
+            return
+        import plc_hwinfo
+        targets = {}
+        for idx in groups:
+            p = plcs[idx]
+            ip = str(p.params.get("ip", "") or "")
+            if p.driver == "s7" and ip:
+                targets[idx] = (ip, int(p.params.get("rack", 0) or 0), int(p.params.get("slot", 2) or 2))
+        if targets:
+            self.hw_monitor = plc_hwinfo.HwMonitor(targets, self.HW_INTERVAL_S,
+                                                   reader=getattr(self, "hw_reader", None)).start()
+            self._hw_version = 0
+
+    def _stop_hw_watch(self):
+        """Überwachung beenden und die Kennzeichnung der Signale aufheben."""
+        mon = getattr(self, "hw_monitor", None)
+        if mon is not None:
+            mon.stop()
+        self.hw_monitor = None
+        changed = [s for s in self.all_signals if s.hw or s.hw_where]
+        for s in changed:
+            s.hw = s.hw_where = ""
+        if changed:
+            self.model.refresh_values()
+
+    def _hw_watch_toggled(self, on):
+        """„Hardware überwachen“ während des Lesens umgeschaltet."""
+        if not self.readers:
+            return
+        if on:
+            self._start_hw_watch(self.plcs, self.reader_signals, self.chk_demo.isChecked())
+        else:
+            self._stop_hw_watch()
+
+    def _apply_hw(self):
+        """Neuen Hardware-Zustand auf die Signale übertragen (Ort der Baugruppe, Störung) und melden."""
+        import plc_hwinfo
+        mon = self.hw_monitor
+        self._hw_version = mon.version
+        hit = set()
+        for idx, sigs in self.reader_signals.items():
+            hw = mon.results.get(idx)
+            if hw is None:
+                continue
+            pl = plc_hwinfo.places(hw)
+            for s in sigs:
+                parts = io.s7_parts(s.address)
+                p = plc_hwinfo.locate(pl, parts[0], parts[2]) if parts and parts[0] in ("E", "A") else None
+                s.hw_where = p.where if p else ""
+                s.hw = p.fault if p else ""
+                if s.hw:
+                    hit.add(id(s))
+        self.model.refresh_values()
+        if hit:
+            self.statusBar().showMessage(tr("Hardware: {0} Signal(e) auf ausgefallenen Stationen oder gestörten "
+                                            "Baugruppen (⛔)").format(len(hit)), 15000)
+
     def toggle_reading(self):
         """Lesen starten bzw. stoppen (Knopf und F5)."""
         if self.readers:
@@ -2490,6 +2569,7 @@ class IoCheckWindow(QMainWindow):
             r = io.IoReader(idx, plcs[idx], sigs, self.queue, interval_ms=min(plcs[idx].intervall_ms, 200), demo=demo)
             r.start()
             self.readers.append(r)
+        self._start_hw_watch(plcs, groups, demo)
         self.act_run.setText(tr("■ Lesen stoppen"))
         self.chk_demo.setEnabled(False)
 
@@ -2529,6 +2609,7 @@ class IoCheckWindow(QMainWindow):
         for r in self.readers:
             r.join(max(0.0, deadline - time.monotonic()))
         self.readers = []
+        self._stop_hw_watch()
         self.act_run.setText(tr("▶ Lesen starten"))
         self.chk_demo.setEnabled(True)
         self.plc_state = {}
@@ -2539,6 +2620,9 @@ class IoCheckWindow(QMainWindow):
         """Timer (150 ms): Meldungen der Lese-Threads verarbeiten (Status, Werte -> Tracker), Webbefehle übernehmen,
         Anzeige aktualisieren.
         """
+        mon = getattr(self, "hw_monitor", None)
+        if mon is not None and mon.version != self._hw_version:
+            self._apply_hw()
         got = False
         while True:
             try:

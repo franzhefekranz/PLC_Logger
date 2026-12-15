@@ -79,6 +79,8 @@ class IoSignal:
         self.value = math.nan             # letzter Wert (binär 0/1, analog Rohwert)
         self.changed = 0.0                # Zeitpunkt des letzten Wechsels (time.time())
         self.error = ""                   # Lesefehler dieses Signals
+        self.hw = ""                      # Störung der Hardware (Station ausgefallen, Baugruppe gestört), "" = OK
+        self.hw_where = ""                # Ort der Baugruppe (z. B. „PN 100, Station 2, Steckplatz 3“)
         self.stable_since = 0.0           # Analog: Wert seit … in der Nähe eines Prüfpunkts
         self.stable_point = None
         self.logged = math.nan            # Analog: zuletzt gemeldeter Wert („Was hat sich bewegt?“)

@@ -4404,6 +4404,18 @@ shown by the filters are read – e.g. just one cabinet or group; this relieves 
 network with large lists. When the filter changes, reading restarts with the new selection
 after a moment; signals not read show “–”.
 
+**Monitor hardware** (toolbar, default: on, saved with the test project): with an
+**S7-300/400** (driver ``s7``) the IO check queries the status of the modules and of the
+stations on PROFIBUS/PROFINET every 15 s while reading, via an own connection (as with
+`Hardware … <hardware-busteilnehmer_>`__). Each I/O signal is assigned to its module via
+its address; the tooltip names the location (e.g. *PN 100, station 2, slot 3*). If a signal
+lies on a **failed or deactivated station** or a **faulty module**, the value column shows
+⛔ with the reason instead of the value (e.g. *Station 2 (PN 100) failed*) – the frozen
+value in the process image then does not hide the failure; the status line gives the
+number of signals affected. The CPU only gives the start address of a module; it extends
+to the next start address (at most 64 bytes). Modules with packed addresses (ET 200S)
+cannot be assigned this way. S7-1200/1500 are not asked again after the first attempt.
+
 * **✓ OK** (Ctrl+1), **✗ Fault …** (Ctrl+2, asks for a remark), **– Skipped**
   (Ctrl+3), **↻ Repeat** (Ctrl+4), **Reset** (Ctrl+0) – for the selected rows (also via
   right-click in the list). Time and checker are entered. **Repeat** marks a signal that

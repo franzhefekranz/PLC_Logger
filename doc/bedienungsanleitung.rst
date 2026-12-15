@@ -4521,6 +4521,19 @@ nur die Signale, die die Filter gerade zeigen – z. B. nur ein Schrank oder ein
 das entlastet Steuerung und Netz bei großen Listen. Ändert sich der Filter, startet das
 Lesen nach einem Augenblick mit der neuen Auswahl neu; nicht gelesene Signale zeigen „–“.
 
+**Hardware überwachen** (Werkzeugleiste, Vorgabe: an, wird im Prüfstand gespeichert): Bei
+einer **S7-300/400** (Treiber ``s7``) fragt der IO-Check beim Lesen über eine eigene
+Verbindung alle 15 s den Zustand der Baugruppen und der Stationen am PROFIBUS/PROFINET
+ab (wie `Hardware … <hardware-busteilnehmer_>`__). Jedes E/A-Signal wird über seine Adresse
+der Baugruppe zugeordnet; der Tooltip nennt den Ort (z. B. *PN 100, Station 2, Steckplatz
+3*). Liegt ein Signal auf einer **ausgefallenen oder deaktivierten Station** oder einer
+**gestörten Baugruppe**, zeigt die Wertspalte statt des Werts ⛔ mit dem Grund (z. B.
+*Station 2 (PN 100) ausgefallen*) – der eingefrorene Wert im Prozessabbild täuscht dann
+nicht über den Ausfall hinweg; die Statuszeile nennt die Zahl der betroffenen Signale. Die
+CPU nennt nur die Anfangsadresse einer Baugruppe; sie reicht bis zur nächsten
+Anfangsadresse (höchstens 64 Byte). Baugruppen mit gepackten Adressen (ET 200S) lassen
+sich so nicht zuordnen. S7-1200/1500 werden nach dem ersten Versuch nicht weiter gefragt.
+
 * **✓ OK** (Strg+1), **✗ Fehler …** (Strg+2, fragt nach einer Bemerkung),
   **– Übersprungen** (Strg+3), **↻ Wiederholen** (Strg+4), **Zurücksetzen** (Strg+0) – für
   die markierten Zeilen (auch per Rechtsklick in die Liste). Zeit und Prüfer werden

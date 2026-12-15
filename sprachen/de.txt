@@ -3017,6 +3017,21 @@
 @ {0}, Station {1} …
 > 
 
+@ Baugruppenträger {0}, Steckplatz {1}
+> 
+
+@ Steckplatz {0}: {1}
+> 
+
+@ {0}, Station {1}, Steckplatz {2}
+> 
+
+@ Station {0} ({1}) {2}
+> 
+
+@ Station {0} ({1}), Steckplatz {2}: {3}
+> 
+
 @ Für die PROFINET-Suche fehlt die Bibliothek pnio-dcp (pip install pnio-dcp).
 > 
 
@@ -3125,9 +3140,6 @@
 > 
 
 @ Baugruppe
-> 
-
-@ Steckplatz {0}: {1}
 > 
 
 @ {0} gestört
@@ -3419,6 +3431,9 @@
 @ Messbereich {0} … {1} {2} (Rohwert {3} … {4})
 > 
 
+@ Hardware: {0}
+> 
+
 @ Gefiltert – Rechtsklick ändert den Filter
 > 
 
@@ -3678,6 +3693,12 @@
 > 
 
 @ Nur die Signale lesen, die Suchfeld, Auswahllisten und Spaltenfilter gerade anzeigen (weniger Last für Steuerung und Netz); ändert sich der Filter, wird neu gestartet
+> 
+
+@ Hardware überwachen
+> 
+
+@ S7-300/400: beim Lesen alle 15 s den Zustand der Baugruppen und der Stationen am PROFIBUS/PROFINET abfragen; Signale auf ausgefallenen Stationen oder gestörten Baugruppen werden mit ⛔ gekennzeichnet (eigene Verbindung zur CPU)
 > 
 
 @ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
@@ -4002,6 +4023,9 @@
 > 
 
 @ Erwartet: {0}
+> 
+
+@ Hardware: {0} Signal(e) auf ausgefallenen Stationen oder gestörten Baugruppen (⛔)
 > 
 
 @ In der Konfiguration ist keine Steuerung angelegt.

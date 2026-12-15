@@ -3017,6 +3017,21 @@
 @ {0}, Station {1} …
 > {0}, station {1} …
 
+@ Baugruppenträger {0}, Steckplatz {1}
+> Rack {0}, slot {1}
+
+@ Steckplatz {0}: {1}
+> Slot {0}: {1}
+
+@ {0}, Station {1}, Steckplatz {2}
+> {0}, station {1}, slot {2}
+
+@ Station {0} ({1}) {2}
+> Station {0} ({1}) {2}
+
+@ Station {0} ({1}), Steckplatz {2}: {3}
+> Station {0} ({1}), slot {2}: {3}
+
 @ Für die PROFINET-Suche fehlt die Bibliothek pnio-dcp (pip install pnio-dcp).
 > The PROFINET search needs the library pnio-dcp (pip install pnio-dcp).
 
@@ -3126,9 +3141,6 @@
 
 @ Baugruppe
 > Module
-
-@ Steckplatz {0}: {1}
-> Slot {0}: {1}
 
 @ {0} gestört
 > {0} faulty
@@ -3419,6 +3431,9 @@
 @ Messbereich {0} … {1} {2} (Rohwert {3} … {4})
 > Measuring range {0} … {1} {2} (raw value {3} … {4})
 
+@ Hardware: {0}
+> Hardware: {0}
+
 @ Gefiltert – Rechtsklick ändert den Filter
 > Filtered – right-click changes the filter
 
@@ -3679,6 +3694,12 @@
 
 @ Nur die Signale lesen, die Suchfeld, Auswahllisten und Spaltenfilter gerade anzeigen (weniger Last für Steuerung und Netz); ändert sich der Filter, wird neu gestartet
 > Read only the signals currently shown by search field, selection lists and column filters (less load for controller and network); reading restarts when the filter changes
+
+@ Hardware überwachen
+> Monitor hardware
+
+@ S7-300/400: beim Lesen alle 15 s den Zustand der Baugruppen und der Stationen am PROFIBUS/PROFINET abfragen; Signale auf ausgefallenen Stationen oder gestörten Baugruppen werden mit ⛔ gekennzeichnet (eigene Verbindung zur CPU)
+> S7-300/400: while reading, query the status of the modules and of the stations on PROFIBUS/PROFINET every 15 s; signals on failed stations or faulty modules are marked with ⛔ (own connection to the CPU)
 
 @ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
 > Hardware configuration of the S7-300/400 (modules, stations on PROFIBUS/PROFINET with status) and PROFINET devices in the network
@@ -4003,6 +4024,9 @@
 
 @ Erwartet: {0}
 > Expected: {0}
+
+@ Hardware: {0} Signal(e) auf ausgefallenen Stationen oder gestörten Baugruppen (⛔)
+> Hardware: {0} signal(s) on failed stations or faulty modules (⛔)
 
 @ In der Konfiguration ist keine Steuerung angelegt.
 > No controller is defined in the configuration.

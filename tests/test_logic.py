@@ -3143,3 +3143,36 @@ def test_hwinfo_dcp_errors(monkeypatch):
     with pytest.raises(RuntimeError, match="Linux"):
         h.dcp_scan("x")
     assert [d.name for d in h.dcp_scan("192.168.0.2")] == ["a", "b"]
+
+
+def test_hwinfo_places_and_monitor():
+    """Adressbereiche der Baugruppen (bis zur nächsten Anfangsadresse), Störung je Signal, Überwachung nur mit dem
+    bekannten Aufbau; Steuerungen ohne Listen werden nicht weiter gefragt."""
+    import time
+    import plc_hwinfo as h
+    hw = h.read_hw(_hw_fake_client())
+    pl = h.places(hw)
+    assert h.locate(pl, "E", 1).where == "Baugruppenträger 0, Steckplatz 4" and not h.locate(pl, "E", 1).fault
+    assert h.locate(pl, "A", 4).fault == "Steckplatz 5: gestört"
+    assert h.locate(pl, "E", 256).end == 270 and not h.locate(pl, "E", 256).fault
+    assert h.locate(pl, "A", 260).fault == "Station 1 (PN 100), Steckplatz 2: falscher Typ"
+    assert h.locate(pl, "E", 300).fault == "Station 2 (PN 100) ausgefallen"
+    assert h.locate(pl, "E", 512).where == "DP 1, Station 5, Steckplatz 4" and h.locate(pl, "E", 600) is None
+    c = _hw_fake_client()
+    c.calls.clear()
+    again = h.read_hw(c, layout=hw)
+    assert {i for i in c.calls if i[0] == 0x0094} == {(0x0094, 100), (0x0094, 1)} and (0x0D91, 21) not in c.calls
+    assert [s.sys_id for s in again.systems] == [1, 100]
+    calls = []
+
+    def reader(ip, rack, slot, layout):
+        calls.append((ip, layout is not None))
+        return hw if ip == "300" else h.HwInfo(cpu={"module": "CPU 1516"}, notes=["keine Listen"])
+    mon = h.HwMonitor({0: ("300", 0, 2), 1: ("1500", 0, 1)}, interval_s=0.05, reader=reader).start()
+    for _ in range(100):
+        if mon.version >= 2:
+            break
+        time.sleep(0.02)
+    mon.stop()
+    assert mon.results[0] is hw and 1 not in mon.targets and 1 not in mon.results
+    assert ("300", False) in calls and ("300", True) in calls and calls.count(("1500", False)) == 1
