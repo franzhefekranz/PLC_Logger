@@ -3348,6 +3348,12 @@
 @ Messpunkte
 > Test points
 
+@ Der Treiber {0} kann nicht schreiben
+> Driver {0} cannot write
+
+@ Verbindung unterbrochen
+> Connection lost
+
 @ Treiber {0}: {1}
 > Driver {0}: {1}
 
@@ -3442,6 +3448,9 @@
 
 @ Hardware: {0}
 > Hardware: {0}
+
+@ Vom IO-Check gesetzt: {0}
+> Set by the IO check: {0}
 
 @ Gefiltert – Rechtsklick ändert den Filter
 > Filtered – right-click changes the filter
@@ -3620,6 +3629,30 @@
 @ {0} Foto(s) entfernen? Die Dateien werden gelöscht.
 > Remove {0} photo(s)? The files will be deleted.
 
+@ Override-Baustein erzeugen
+> Generate override block
+
+@ Erzeugt aus den Ausgängen der IO-Liste einen Datenbaustein (je Ausgang Freigabe und Wert) und einen Baustein, der die freigegebenen Ausgänge überschreibt. Den Baustein am Ende von OB1 aufrufen, beides in die Steuerung laden. Danach schreibt der IO-Check bei „Über Override-DB“ in diesen DB. Nach Änderungen der IO-Liste neu erzeugen.
+> Generates a data block from the outputs of the IO list (an enable bit and a value per output) and a block that overwrites the enabled outputs. Call the block at the end of OB1 and download both to the PLC. With “Via override DB” the IO check then writes into this DB. Generate again after changes to the IO list.
+
+@ Quelle:
+> Source:
+
+@ DB-Nummer:
+> DB number:
+
+@ Step 7: Nummer der FC; im TIA Portal wird die Nummer automatisch vergeben
+> Step 7: number of the FC; TIA Portal assigns the number automatically
+
+@ FC-Nummer (Step 7):
+> FC number (Step 7):
+
+@ Override-Baustein speichern
+> Save override block
+
+@ Quelle (*{0})
+> Source (*{0})
+
 @ IO-Liste importieren …
 > Import IO list …
 
@@ -3712,6 +3745,18 @@
 
 @ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
 > Hardware configuration of the S7-300/400 (modules, stations on PROFIBUS/PROFINET with status) and PROFINET devices in the network
+
+@ Ausgänge schreiben
+> Write outputs
+
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Nur S7 (snap7).
+> Enable: set digital and analog outputs from the context menu of the signal list (each write is confirmed and recorded in the event log). S7 (snap7) only.
+
+@ Ausgänge …
+> Outputs …
+
+@ Weg zum Setzen der Ausgänge (direkt ins Prozessabbild oder über einen Override-DB) und Override-Baustein für die Steuerung erzeugen
+> How outputs are set (directly into the process image or via an override DB) and generate the override block for the PLC
 
 @ Was hat sich bewegt?
 > What has moved?
@@ -4048,6 +4093,96 @@
 
 @ ■ Lesen stoppen
 > ■ Stop reading
+
+@ Direkt ins Prozessabbild
+> Directly into the process image
+
+@ Ausgang direkt schreiben – hält nur, wenn das SPS-Programm den Ausgang nicht selbst schreibt (z. B. CPU in STOP mit freigegebenen Ausgängen, leeres Programm)
+> Write the output directly – only holds if the PLC program does not write the output itself (e.g. CPU in STOP with outputs enabled, empty program)
+
+@ Über Override-DB
+> Via override DB
+
+@ Wert und Freigabe in einen Datenbaustein schreiben; ein Baustein am Ende von OB1 überschreibt die freigegebenen Ausgänge (wirkt auch bei laufendem Programm)
+> Write value and enable into a data block; a block at the end of OB1 overwrites the enabled outputs (also works while the program is running)
+
+@ Override-Baustein erzeugen …
+> Generate override block …
+
+@ Alle Overrides aufheben
+> Release all overrides
+
+@ Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten
+> First switch on “Write outputs” in the toolbar
+
+@ ✋ Ausgang setzen: {0} ({1})
+> ✋ Set output: {0} ({1})
+
+@ ✋ Analogwert schreiben …
+> ✋ Write analog value …
+
+@ Genau einen Analogausgang markieren
+> Select exactly one analog output
+
+@ Override aufheben ({0})
+> Release override ({0})
+
+@ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
+> {0} is not in the override DB – generate the override block again and download it to the PLC
+
+@ Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten.
+> First switch on “Write outputs” in the toolbar.
+
+@ Geschrieben wird über die Verbindung zum Lesen – zuerst „Lesen starten“.
+> Writing uses the reading connection – first “Start reading”.
+
+@ über Override-DB
+> via override DB
+
+@ direkt ins Prozessabbild
+> directly into the process image
+
+@ … und {0} weitere
+> … and {0} more
+
+@ Folgende Ausgänge setzen ({0})?
+> Set the following outputs ({0})?
+
+@ Achtung: Antriebe und Ventile können sich bewegen!
+> Caution: drives and valves may move!
+
+@ Keine Verbindung zur Steuerung von {0} – zuerst „Lesen starten“.
+> No connection to the PLC of {0} – first “Start reading”.
+
+@ Analogwert schreiben
+> Write analog value
+
+@ {0} {1}\nWert in {2} ({3} … {4}):
+> {0} {1}\nValue in {2} ({3} … {4}):
+
+@ {0} {1} (SPS-Wert {2})
+> {0} {1} (PLC value {2})
+
+@ {0}: nicht geschrieben – {1}
+> {0}: not written – {1}
+
+@ direkt
+> direct
+
+@ IO-Check: Ausgang {0} := {1} ({2})
+> IO check: output {0} := {1} ({2})
+
+@ IO-Check: Override von {0} aufgehoben
+> IO check: override of {0} released
+
+@ (Ereignisprotokoll: {0})
+> (event log: {0})
+
+@ Override-Baustein
+> Override block
+
+@ Override-Baustein für {0} Ausgänge gespeichert: {1}
+> Override block for {0} outputs saved: {1}
 
 @ Foto von {0} nicht gespeichert: {1}
 > Photo from {0} not saved: {1}
@@ -4907,6 +5042,17 @@
 @ ⚠ OPC-UA-Server: {0}
 > ⚠ OPC UA server: {0}
 
+# ---------------- plc_override.py
+
+@ SCL-Quelle für TIA Portal
+> SCL source for TIA Portal
+
+@ SCL-Quelle für Step 7
+> SCL source for Step 7
+
+@ AWL-Quelle für Step 7
+> STL source for Step 7
+
 # ---------------- plc_pid.py
 
 @ SIMC (Skogestad)
@@ -5434,9 +5580,6 @@
 
 @ Steuertabelle: {0} {1} ({2}) := {3} (vorher {4})
 > Control table: {0} {1} ({2}) := {3} (before {4})
-
-@ (Ereignisprotokoll: {0})
-> (event log: {0})
 
 # ---------------- plc_trigger_dialog.py
 

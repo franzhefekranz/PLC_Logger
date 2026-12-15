@@ -237,13 +237,14 @@ def value_text(sig) -> str:
         return "⛔ " + sig.hw
     if sig.error and math.isnan(sig.value):
         return "⚠ " + sig.error
+    mark = "✋ " if getattr(sig, "forced", "") else ""     # vom IO-Check gesetzter Ausgang
     if math.isnan(sig.value):
-        return "–"
+        return mark + "–"
     if sig.binary:
-        return "1" if sig.value else "0"
+        return mark + ("1" if sig.value else "0")
     eng = io.scale(sig, sig.value)
     unit = f" {sig.unit}" if sig.unit else ""
-    return f"{eng:.4g}{unit}  ({io.raw_text(sig, sig.value, RAW_MODE[0])})"
+    return f"{mark}{eng:.4g}{unit}  ({io.raw_text(sig, sig.value, RAW_MODE[0])})"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -357,6 +358,9 @@ class SignalModel(QAbstractTableModel):
                 tip.append(escape(tr("Hardware: {0}").format(s.hw_where)))
             if s.hw:
                 tip.append(f"<span style='color:#c62828'>⛔ {escape(s.hw)}</span>")
+            if s.forced:
+                tip.append(f"<span style='color:#c62828'>✋ {escape(tr('Vom IO-Check gesetzt: {0}').format(s.forced))}"
+                           "</span>")
             return "<br>".join(t for t in tip if t)
         if role == Qt.ItemDataRole.TextAlignmentRole and key == "nr":
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -1173,6 +1177,59 @@ class PhotoDialog(QDialog):
         self.fill()
 
 
+class OverrideDialog(QDialog):
+    """Override-Baustein erzeugen: Steuerung, Quellformat, DB- und Bausteinnummer, Datei."""
+
+    def __init__(self, parent, plcs, opts):
+        super().__init__(parent)
+        import plc_override as ov
+        self.setWindowTitle(tr("Override-Baustein erzeugen"))
+        self.fmt, self.db, self.fc, self.plc_idx, self.path = "", 0, 0, 0, ""
+        f = QFormLayout(self)
+        info = QLabel(tr("Erzeugt aus den Ausgängen der IO-Liste einen Datenbaustein (je Ausgang Freigabe und Wert) und "
+                         "einen Baustein, der die freigegebenen Ausgänge überschreibt. Den Baustein am Ende von OB1 "
+                         "aufrufen, beides in die Steuerung laden. Danach schreibt der IO-Check bei „Über Override-DB“ "
+                         "in diesen DB. Nach Änderungen der IO-Liste neu erzeugen."))
+        info.setWordWrap(True)
+        f.addRow(info)
+        self.cb_plc = QComboBox()
+        for p in plcs:
+            self.cb_plc.addItem(p.name)
+        f.addRow(tr("Steuerung:"), self.cb_plc)
+        self.cb_fmt = QComboBox()
+        for key, text in ov.FORMATS.items():
+            self.cb_fmt.addItem(tr(text), key)
+        self.cb_fmt.setCurrentIndex(max(0, self.cb_fmt.findData(opts.get("format", "tia_scl"))))
+        f.addRow(tr("Quelle:"), self.cb_fmt)
+        self.sp_db = QSpinBox()
+        self.sp_db.setRange(1, 65535)
+        self.sp_db.setValue(int(opts.get("db", 100)))
+        f.addRow(tr("DB-Nummer:"), self.sp_db)
+        self.sp_fc = QSpinBox()
+        self.sp_fc.setRange(1, 65535)
+        self.sp_fc.setValue(int(opts.get("fc", 100)))
+        self.sp_fc.setToolTip(tr("Step 7: Nummer der FC; im TIA Portal wird die Nummer automatisch vergeben"))
+        f.addRow(tr("FC-Nummer (Step 7):"), self.sp_fc)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self._ok)
+        bb.rejected.connect(self.reject)
+        f.addRow(bb)
+
+    def _ok(self):
+        """Werte übernehmen und den Dateinamen erfragen."""
+        import plc_override as ov
+        self.fmt = self.cb_fmt.currentData()
+        self.db, self.fc, self.plc_idx = self.sp_db.value(), self.sp_fc.value(), self.cb_plc.currentIndex()
+        ext = ov.EXTENSIONS[self.fmt]
+        path, _f = plc_filedlg.save_name(self, tr("Override-Baustein speichern"), f"IO_Override{ext}",
+                                         tr("Quelle (*{0})").format(ext))
+        if path:
+            if not path.lower().endswith(ext):
+                path += ext
+            self.path = path
+            self.accept()
+
+
 class IoCheckWindow(QMainWindow):
     """Hauptfenster des IO-Checks: Werkzeugleiste, Reiter Signalliste und Matrix, rechts „Was hat sich bewegt?“.
 
@@ -1193,6 +1250,9 @@ class IoCheckWindow(QMainWindow):
         self.queue = queue.Queue()
         self.readers, self.reader_signals, self.plc_state = [], {}, {}
         self.all_signals = []
+        self.out_opts = {}                        # Ausgänge setzen: Weg, DB, Baustein, Format, Aufbau je Steuerung
+        self.pending_writes = {}                  # laufende Schreibaufträge: Nummer -> (Signal, Text, Wert-Text)
+        self._write_no = 0
         self.dirty = False
         self._hist_seen = None
         self._swap_until, self._swap_text = 0.0, ""
@@ -1321,6 +1381,23 @@ class IoCheckWindow(QMainWindow):
         act(tr("Hardware …"), self.show_hardware,
             tr("Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und "
                "PROFINET-Teilnehmer im Netz"))
+        tb.addSeparator()
+        # Ausgänge setzen (S7): Freigabe (nie gespeichert, beim Start aus) und Menü mit Weg und Override-Baustein
+        self.chk_write = QCheckBox(tr("Ausgänge schreiben"))
+        self.chk_write.setToolTip(tr("Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste "
+                                     "setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll "
+                                     "festgehalten). Nur S7 (snap7)."))
+        self.chk_write.toggled.connect(self._write_toggled)
+        tb.addWidget(self.chk_write)
+        self.act_outputs = act(tr("Ausgänge …"), lambda: None,
+                               tr("Weg zum Setzen der Ausgänge (direkt ins Prozessabbild oder über einen "
+                                  "Override-DB) und Override-Baustein für die Steuerung erzeugen"))
+        self.outputs_menu = QMenu(self)
+        self.outputs_menu.aboutToShow.connect(self._fill_outputs_menu)
+        self.act_outputs.setMenu(self.outputs_menu)
+        btn = tb.widgetForAction(self.act_outputs)
+        if isinstance(btn, QToolButton):
+            btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         tb.addSeparator()
         # Seitenleiste „Was hat sich bewegt?“ ein-/ausblenden (persönliche Einstellung, Standard: sichtbar)
         self.act_moved = QAction(tr("Was hat sich bewegt?"), self)
@@ -1824,6 +1901,7 @@ class IoCheckWindow(QMainWindow):
         a = menu.addAction(tr("Aus der IO-Liste entfernen ({0}) …").format(len(listed)),
                            lambda: self.remove_signals(listed))
         a.setEnabled(bool(listed))
+        self._outputs_table_menu(menu, sigs)
         menu.setToolTipsVisible(True)
         return menu
 
@@ -1974,7 +2052,7 @@ class IoCheckWindow(QMainWindow):
         """Optionen für die Prüfstand-Datei."""
         return {"auto_ok": self.chk_auto.isChecked(), "tolerance": self.sp_tol.value(),
                 "only_open": self.chk_only_open.isChecked(), "read_visible": self.chk_visible.isChecked(),
-                "hw_watch": self.chk_hw.isChecked()}
+                "hw_watch": self.chk_hw.isChecked(), "ausgaenge": dict(self.out_opts)}
 
     def _options_changed(self, *_):
         """Optionen an den Tracker weitergeben."""
@@ -2091,6 +2169,8 @@ class IoCheckWindow(QMainWindow):
         self.chk_only_open.setChecked(bool(proj.options.get("only_open", True)))
         self.chk_visible.setChecked(bool(proj.options.get("read_visible", False)))
         self.chk_hw.setChecked(bool(proj.options.get("hw_watch", True)))
+        opts = proj.options.get("ausgaenge")
+        self.out_opts = dict(opts) if isinstance(opts, dict) else {}
         self.dirty = False
         self._rebuild()
         self._remember(path)
@@ -2215,6 +2295,7 @@ class IoCheckWindow(QMainWindow):
         if not self._confirm_discard():
             ev.ignore()
             return
+        self._release_on_exit()
         self.stop_reading()
         try:
             import plc_web
@@ -2616,6 +2697,291 @@ class IoCheckWindow(QMainWindow):
         self.lbl_plc.setText("")
         self.bridge.set_plc_state([])
 
+    # ------------------------------------------------------------------ Ausgänge setzen
+    def _out_way(self):
+        """Weg zum Setzen: "direkt" (Prozessabbild) oder "override" (über den Override-DB)."""
+        return self.out_opts.get("weg", "direkt")
+
+    def _set_out_opt(self, **changes):
+        """Einstellung zum Setzen der Ausgänge ändern (wird im Prüfstand gespeichert)."""
+        self.out_opts.update(changes)
+        self._mark_dirty()
+
+    def _write_toggled(self, on):
+        """Freigabe ein/aus; beim Ausschalten werden gesetzte Overrides aufgehoben."""
+        self.chk_write.setStyleSheet("QCheckBox { color: #c62828; font-weight: bold; }" if on else "")
+        if not on and any(s.forced for s in self.all_signals) and self.readers:
+            self.release_outputs()
+
+    def _fill_outputs_menu(self):
+        """Menü „Ausgänge …“: Weg wählen, Override-Baustein erzeugen, alle Overrides aufheben."""
+        m = self.outputs_menu
+        m.clear()
+        way = self._out_way()
+        for key, text, tip in (
+                ("direkt", tr("Direkt ins Prozessabbild"),
+                 tr("Ausgang direkt schreiben – hält nur, wenn das SPS-Programm den Ausgang nicht selbst schreibt "
+                    "(z. B. CPU in STOP mit freigegebenen Ausgängen, leeres Programm)")),
+                ("override", tr("Über Override-DB"),
+                 tr("Wert und Freigabe in einen Datenbaustein schreiben; ein Baustein am Ende von OB1 überschreibt "
+                    "die freigegebenen Ausgänge (wirkt auch bei laufendem Programm)"))):
+            a = m.addAction(text)
+            a.setCheckable(True)
+            a.setChecked(way == key)
+            a.setToolTip(tip)
+            a.triggered.connect(lambda _=False, k=key: self._set_out_opt(weg=k))
+        m.addSeparator()
+        m.addAction(tr("Override-Baustein erzeugen …"), self.make_override_source)
+        a = m.addAction(tr("Alle Overrides aufheben"), self.release_outputs)
+        a.setEnabled(way == "override" and bool(self.out_opts.get("aufbau")))
+        m.setToolTipsVisible(True)
+
+    def _outputs_table_menu(self, menu, sigs):
+        """Einträge „Ausgang setzen“ im Kontextmenü der Signalliste (nur mit Freigabe „Ausgänge schreiben“)."""
+        outs = [s for s in sigs if s.kind in ("DO", "AO")]
+        if not outs:
+            return
+        menu.addSeparator()
+        on = self.chk_write.isChecked()
+        digital = [s for s in outs if s.kind == "DO"]
+        analog = [s for s in outs if s.kind == "AO"]
+        tip = "" if on else tr("Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten")
+        for v in (1, 0):
+            a = menu.addAction(tr("✋ Ausgang setzen: {0} ({1})").format(v, len(digital)),
+                               lambda _=False, d=digital, x=v: self.write_outputs(d, x))
+            a.setEnabled(on and bool(digital))
+            a.setToolTip(tip)
+        a = menu.addAction(tr("✋ Analogwert schreiben …"), lambda: self.write_analog(analog[0]))
+        a.setEnabled(on and len(analog) == 1)
+        a.setToolTip(tip or ("" if len(analog) == 1 else tr("Genau einen Analogausgang markieren")))
+        if self._out_way() == "override":
+            forced = [s for s in outs if s.forced]
+            a = menu.addAction(tr("Override aufheben ({0})").format(len(forced)),
+                               lambda: self.release_outputs(forced))
+            a.setEnabled(bool(forced))
+
+    def _plc_index(self, sig):
+        """Index der Steuerung eines Signals (wie io.assign_plcs) oder None."""
+        plcs = self.plcs or ([Plc(name="Demo", driver="s7")] if self.chk_demo.isChecked() else [])
+        if not plcs:
+            return None
+        if not sig.plc:
+            return 0
+        return next((i for i, p in enumerate(plcs) if p.name == sig.plc), None)
+
+    def _reader_for(self, idx):
+        """Laufender Lese-Thread der Steuerung ``idx`` oder None."""
+        return next((r for r in self.readers if r.idx == idx and r.is_alive()), None)
+
+    def _layout_for(self, idx):
+        """(DB, Einträge) des gespeicherten Override-Aufbaus der Steuerung ``idx`` oder (None, [])."""
+        import plc_override as ov
+        plcs = self.plcs or [Plc(name="Demo", driver="s7")]
+        name = plcs[idx].name if idx is not None and idx < len(plcs) else ""
+        info = (self.out_opts.get("aufbau") or {}).get(name)
+        if not isinstance(info, dict):
+            return None, []
+        return int(info.get("db", 0)), ov.layout(info.get("adressen") or [])
+
+    def _steps(self, sig, raw):
+        """Schreibschritte für ein Signal nach dem gewählten Weg; Fehlertext statt Liste, wenn nicht möglich."""
+        import plc_override as ov
+        if self._out_way() != "override":
+            return ov.direct_steps(sig, raw)
+        db, entries = self._layout_for(self._plc_index(sig))
+        steps = ov.override_steps(sig, raw, entries, db) if db else None
+        if steps is None:
+            return tr("{0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden").format(
+                sig.address)
+        return steps
+
+    def _check_writable(self):
+        """Freigabe und laufendes Lesen prüfen (Schreiben läuft über die Lese-Verbindung)."""
+        if not self.chk_write.isChecked():
+            QMessageBox.information(self, tr("Ausgänge schreiben"),
+                                    tr("Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten."))
+            return False
+        if not self.readers:
+            QMessageBox.information(self, tr("Ausgänge schreiben"),
+                                    tr("Geschrieben wird über die Verbindung zum Lesen – zuerst „Lesen starten“."))
+            return False
+        return True
+
+    def _confirm_write(self, lines):
+        """Sicherheitsabfrage vor dem Schreiben (Vorgabe: Nein)."""
+        way = (tr("über Override-DB") if self._out_way() == "override" else tr("direkt ins Prozessabbild"))
+        shown = lines[:12] + ([tr("… und {0} weitere").format(len(lines) - 12)] if len(lines) > 12 else [])
+        box = QMessageBox(QMessageBox.Icon.Warning, tr("Ausgänge schreiben"),
+                          tr("Folgende Ausgänge setzen ({0})?").format(way) + "\n\n" + "\n".join(shown) + "\n\n" +
+                          tr("Achtung: Antriebe und Ventile können sich bewegen!"),
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        return box.exec() == QMessageBox.StandardButton.Yes
+
+    def _submit(self, jobs):
+        """Schreibaufträge [(Signal, Schritte, Demo-Wert, Text, Wert-Text)] an die Lese-Threads geben."""
+        missing = []
+        for sig, steps, demo_value, text, shown in jobs:
+            r = self._reader_for(self._plc_index(sig))
+            if r is None:                          # Steuerung wird nicht gelesen (z. B. nur angezeigte lesen)
+                missing.append(sig.address)
+                continue
+            self._write_no += 1
+            self.pending_writes[self._write_no] = (sig, text, shown)
+            r.submit(self._write_no, sig, steps, demo_value)
+        if missing:
+            self.statusBar().showMessage(tr("Keine Verbindung zur Steuerung von {0} – zuerst „Lesen starten“.").format(
+                ", ".join(missing)), 8000)
+
+    def write_outputs(self, sigs, value):
+        """Digitalausgänge auf 0/1 setzen (nach Bestätigung)."""
+        if not sigs or not self._check_writable():
+            return
+        jobs, lines, errors = [], [], []
+        for s in sigs:
+            steps = self._steps(s, 1 if value else 0)
+            if isinstance(steps, str):
+                errors.append(steps)
+                continue
+            jobs.append((s, steps, 1.0 if value else 0.0, f"{s.address} {s.symbol}".strip(), str(int(bool(value)))))
+            lines.append(f"{s.address}  {s.symbol}  :=  {int(bool(value))}".replace("    ", "  "))
+        if errors:
+            QMessageBox.warning(self, tr("Ausgänge schreiben"), "\n".join(errors))
+        if jobs and self._confirm_write(lines):
+            self._submit(jobs)
+
+    def write_analog(self, sig, eng=None):
+        """Analogausgang in technischer Einheit schreiben: Umrechnung auf den SPS-Wert über den Messbereich des Signals
+        (z. B. 0 … 100 bar -> 0 … 27648)."""
+        from plc_treiber.base import parse_write_value
+        if not self._check_writable():
+            return
+        lo, hi = sorted((sig.eng_min, sig.eng_max))
+        if eng is None:
+            cur = io.scale(sig, sig.value) if not math.isnan(sig.value) else lo
+            eng, ok = QInputDialog.getDouble(
+                self, tr("Analogwert schreiben"),
+                tr("{0} {1}\nWert in {2} ({3} … {4}):").format(sig.address, sig.symbol, sig.unit or tr("Einheit"),
+                                                               f"{lo:g}", f"{hi:g}"),
+                min(max(cur, lo), hi), lo, hi, 3)
+            if not ok:
+                return
+        raw = io.unscale(sig, eng)
+        try:
+            raw = parse_write_value(str(raw), sig.dtype if sig.dtype != "BOOL" else "INT")
+        except ValueError as e:
+            QMessageBox.warning(self, tr("Analogwert schreiben"), str(e))
+            return
+        steps = self._steps(sig, raw)
+        if isinstance(steps, str):
+            QMessageBox.warning(self, tr("Analogwert schreiben"), steps)
+            return
+        shown = tr("{0} {1} (SPS-Wert {2})").format(f"{eng:g}", sig.unit, raw).replace("  ", " ")
+        if self._confirm_write([f"{sig.address}  {sig.symbol}  :=  {shown}"]):
+            self._submit([(sig, steps, float(raw), f"{sig.address} {sig.symbol}".strip(), shown)])
+
+    def release_outputs(self, sigs=None):
+        """Overrides aufheben (Freigabe 0): die übergebenen Signale oder alle Ausgänge im Override-DB."""
+        import plc_override as ov
+        if self._out_way() != "override":
+            for s in (sigs if sigs is not None else self.all_signals):
+                s.forced = ""
+            self.model.refresh_values()
+            return
+        jobs = []
+        if sigs is None:                     # alle Einträge des DB, auch Ausgänge, die gerade nicht angezeigt werden
+            by_addr = {}
+            for s in self.all_signals:
+                p = ov.output_parts(s.address)
+                if p:
+                    by_addr.setdefault((self._plc_index(s), ov.canon(*p)), s)
+            for (idx, _a), s in by_addr.items():
+                db, entries = self._layout_for(idx)
+                steps = ov.release_steps(s, entries, db) if db else None
+                if steps:
+                    jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
+        else:
+            for s in sigs:
+                db, entries = self._layout_for(self._plc_index(s))
+                steps = ov.release_steps(s, entries, db) if db else None
+                if steps:
+                    jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
+        if jobs:
+            self._submit(jobs)
+
+    def _written(self, token, error):
+        """Ergebnis eines Schreibauftrags: Signal kennzeichnen, Statusleiste, Ereignisprotokoll."""
+        info = self.pending_writes.pop(token, None)
+        if info is None:
+            return
+        sig, text, shown = info
+        if error:
+            self.statusBar().showMessage(tr("{0}: nicht geschrieben – {1}").format(text, error), 10000)
+            return
+        way = "Override-DB" if self._out_way() == "override" else tr("direkt")
+        if shown:
+            sig.forced = shown
+            msg = tr("IO-Check: Ausgang {0} := {1} ({2})").format(text, shown, way)
+        else:
+            sig.forced = ""
+            msg = tr("IO-Check: Override von {0} aufgehoben").format(text)
+        self.statusBar().showMessage(msg, 8000)
+        self.model.refresh_rows([sig])
+        try:
+            from plc_events import EventLog, event_log_path
+            EventLog(event_log_path(self._conn())).note(msg, user=io.user_name())
+        except Exception as e:
+            self.statusBar().showMessage(msg + "  " + tr("(Ereignisprotokoll: {0})").format(e), 8000)
+
+    def _release_on_exit(self):
+        """Beim Schließen: gesetzte Overrides aufheben und kurz auf die Antwort warten."""
+        if self._out_way() != "override" or not self.readers or not any(s.forced for s in self.all_signals):
+            return
+        self.release_outputs()
+        deadline = time.monotonic() + 3.0
+        while self.pending_writes and time.monotonic() < deadline:
+            QApplication.processEvents()
+            self._tick()
+            time.sleep(0.05)
+
+    def make_override_source(self, path=None, fmt=None, db=None, fc=None, plc_idx=0):
+        """Override-DB und -Baustein (SCL/AWL) aus den Ausgängen der IO-Liste erzeugen, speichern und den Aufbau im
+        Prüfstand festhalten (der IO-Check schreibt dann genau dorthin)."""
+        import plc_override as ov
+        plcs = self.plcs or [Plc(name="Demo", driver="s7")]
+        if path is None:
+            dlg = OverrideDialog(self, plcs, self.out_opts)
+            if not dlg.exec():
+                return
+            fmt, db, fc, plc_idx, path = dlg.fmt, dlg.db, dlg.fc, dlg.plc_idx, dlg.path
+            if not path:
+                return
+        fmt = fmt or self.out_opts.get("format", "tia_scl")
+        db = int(db or self.out_opts.get("db", 100))
+        fc = int(fc or self.out_opts.get("fc", 100))
+        sigs = [s for s in self.all_signals if self._plc_index(s) == plc_idx]
+        addresses = ov.outputs(sigs)
+        comments = {}
+        for s in sigs:
+            p = ov.output_parts(s.address)
+            if p:
+                comments.setdefault(ov.canon(*p), " ".join(x for x in (s.symbol, s.comment) if x))
+        entries = ov.layout(addresses, comments)
+        text = ov.source(entries, fmt, db, fc, de=ov.german(s.address for s in sigs))
+        try:
+            with open(path, "w", encoding="utf-8" if fmt == "tia_scl" else "cp1252", errors="replace",
+                      newline="\r\n") as f:
+                f.write(text)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Override-Baustein"), tr("Speichern fehlgeschlagen: {0}").format(e))
+            return
+        layouts = dict(self.out_opts.get("aufbau") or {})
+        layouts[plcs[plc_idx].name] = {"db": db, "adressen": addresses}
+        self._set_out_opt(format=fmt, db=db, fc=fc, aufbau=layouts, weg="override")
+        self.statusBar().showMessage(tr("Override-Baustein für {0} Ausgänge gespeichert: {1}").format(
+            len(entries), path), 10000)
+        return path
+
     def _tick(self):
         """Timer (150 ms): Meldungen der Lese-Threads verarbeiten (Status, Werte -> Tracker), Webbefehle übernehmen,
         Anzeige aktualisieren.
@@ -2632,6 +2998,8 @@ class IoCheckWindow(QMainWindow):
             if msg[0] == "status":
                 self.plc_state[msg[1]] = (msg[2], msg[3])
                 self._show_plc_state()
+            elif msg[0] == "written":
+                self._written(msg[2], msg[3])
             elif msg[0] == "values":
                 _k, idx, ts, values, errors = msg
                 for k, (sig, v) in enumerate(zip(self.reader_signals.get(idx, []), values)):

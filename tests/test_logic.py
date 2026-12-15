@@ -3178,6 +3178,38 @@ def test_hwinfo_places_and_monitor():
     assert ("300", False) in calls and ("300", True) in calls and calls.count(("1500", False)) == 1
 
 
+def test_override_layout_and_source():
+    """Override-DB: Aufbau wie ein nicht optimierter DB, Quellen für TIA/Step 7, Schreibschritte."""
+    import plc_iocheck as io
+    import plc_override as ov
+    sigs = [io.new_signal(a) for a in ("A4.0", "A4.1", "PAW256", "%QD300", "E0.0", "A5.7", "AB10", "A4.0")]
+    adr = ov.outputs(sigs)
+    assert adr == ["A4.0", "A4.1", "A5.7", "AB10", "AW256", "AD300"]
+    es = ov.layout(adr, {"A4.0": "Motor ein"})
+    assert [(e.name, e.en, e.val) for e in es] == [
+        ("Q4_0", (0, 0), (0, 1)), ("Q4_1", (0, 2), (0, 3)), ("Q5_7", (0, 4), (0, 5)), ("QB10", (0, 6), (2, 0)),
+        ("QW256", (0, 7), (4, 0)), ("QD300", (1, 0), (6, 0))]
+    assert ov.db_size(es) == 10
+    assert ov.find(es, "Q4.1").en_address(7) == "DB7.DBX0.2" and ov.find(es, "E0.0") is None
+    assert ov.override_steps(sigs[2], 6912, es, 100) == [("DB100.DBW4", "INT", 6912), ("DB100.DBX0.7", "BOOL", 1)]
+    assert ov.override_steps(sigs[4], 1, es, 100) is None
+    assert ov.release_steps(sigs[0], es, 100) == [("DB100.DBX0.0", "BOOL", 0)]
+    assert ov.direct_steps(sigs[2], 5) == [("AW256", "INT", 5)]
+    assert ov.german(["A4.0"]) and not ov.german(["%QW2"])
+    tia = ov.source(es, "tia_scl", 100, de=False, stamp="x")
+    assert "{ S7_Optimized_Access := 'FALSE' }" in tia and "QW256_VAL : Word;" in tia and "QD300_VAL : DWord;" in tia
+    assert '%QW256 := "IO_Override_DB".QW256_VAL;' in tia and "Q4_0_EN : Bool;   // A4.0 Motor ein" in tia
+    scl = ov.source(es, "s7_scl", 12, 34, de=True, stamp="x")
+    assert "DATA_BLOCK DB12" in scl and "FUNCTION FC34 : VOID" in scl and "A4.0 := DB12.Q4_0_VAL;" in scl
+    assert "   END_STRUCT\n" in scl
+    awl = ov.source(es, "s7_awl", 12, 34, de=True, stamp="x")
+    assert "FUNCTION FC 34 : VOID" in awl and "      SPBN  X001;" in awl and "      T     AW 256;" in awl
+    assert "      U     DB12.DBX 0.1;\n      =     A 4.0;" in awl
+    eng = ov.source(es, "s7_awl", 12, 34, de=False, stamp="x")
+    assert "      JCN   X001;" in eng and "      =     Q 4.0;" in eng
+    assert "DUMMY" in ov.source([], "s7_scl", stamp="x")
+
+
 def test_scaling_for_writing():
     """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
     import plc_iocheck as io

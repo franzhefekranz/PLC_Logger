@@ -23,6 +23,13 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   Steckplatz und Adresse. Zweiter Reiter: PROFINET-Teilnehmer im Netzsegment per DCP (Gerätename, IP, MAC, Familie;
   Windows braucht Npcap, Linux Administratorrechte). Ausgabe als Text (kopieren, speichern). Neue Module
   `plc_hwinfo`, `plc_hwinfo_dialog`; neue Abhängigkeit `pnio-dcp`.
+- IO-Check **Ausgänge setzen** (Treiber `s7`): nach Freigabe *Ausgänge schreiben* per Rechtsklick Digitalausgänge
+  auf 0/1 setzen und Analogausgänge in der Prozessgröße schreiben (Umrechnung über den Messbereich), mit Rückfrage,
+  Kennzeichnung ✋ und Eintrag im Ereignisprotokoll. Weg wählbar: direkt ins Prozessabbild oder **über einen
+  Override-DB**, damit es auch bei laufendem Programm hält. *Override-Baustein erzeugen …* legt aus den Ausgängen der
+  IO-Liste DB und Baustein als SCL-Quelle für TIA Portal oder SCL-/AWL-Quelle für Step 7 an (Aufruf am Ende von OB1);
+  der Aufbau wird im Prüfstand gespeichert. Overrides werden beim Ausschalten der Freigabe und beim Schließen
+  aufgehoben. Neues Modul `plc_override`.
 - **Steuertabelle** (Logger: *Analyse › Steuertabelle …*, Konfigurationsprogramm: Knopf bei den Steuerungen):
   Adressen beobachten und Werte schreiben – Merker, Datenbausteine, Ein-/Ausgänge; mehrere Tabellen, gespeichert in
   der Konfiguration (`steuertabellen`). Messbereich je Zeile (`0..100 bar`): Beobachtungs- und Steuerwert in der

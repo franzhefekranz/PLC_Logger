@@ -4596,6 +4596,56 @@ sich so nicht zuordnen. S7-1200/1500 werden nach dem ersten Versuch nicht weiter
 
    Fotos eines Signals (am PC hinzugefügt oder mit dem Smartphone aufgenommen).
 
+.. _io-ausgaenge:
+
+Ausgänge setzen
+----------------------------------------------------------------------
+
+Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Aktoren
+(Schütze, Ventile, Stellglieder) zu prüfen – nur mit dem Treiber ``s7`` (snap7).
+
+* **Ausgänge schreiben** (Werkzeugleiste, beim Öffnen immer aus) gibt das Schreiben frei;
+  eingeschaltet erscheint es rot. Geschrieben wird über die Verbindung zum Lesen, also erst
+  **Lesen starten**.
+* **Rechtsklick in die Liste** auf markierte Ausgänge: **✋ Ausgang setzen: 1** bzw. **: 0**
+  (alle markierten Digitalausgänge) und **✋ Analogwert schreiben …** (genau ein
+  Analogausgang): Der Wert wird in der **Prozessgröße** eingegeben (z. B. *25 bar*) und über
+  den Messbereich des Signals auf den SPS-Wert umgerechnet (0 … 100 bar → 0 … 27648, also
+  6912). Vor jedem Schreiben zeigt eine Rückfrage Adressen, Werte und Weg (Vorgabe *Nein*).
+* Ein gesetzter Ausgang zeigt in der Wertspalte ✋, der Tooltip den geschriebenen Wert.
+  Jeder Schreibvorgang steht mit Prüfer im **Ereignisprotokoll**.
+
+Ein **laufendes SPS-Programm** schreibt das Prozessabbild der Ausgänge in jedem Zyklus neu –
+ein direkt geschriebener Ausgang hält dann nur bis zum nächsten Zyklus. Unter **Ausgänge …**
+wird deshalb der Weg gewählt (wird im Prüfstand gespeichert):
+
+* **Direkt ins Prozessabbild:** für eine CPU ohne bzw. mit leerem Programm oder Ausgänge,
+  die das Programm nicht beschreibt.
+* **Über Override-DB:** Der IO-Check schreibt Wert und Freigabe in einen Datenbaustein; ein
+  kleiner Baustein, **am Ende von OB1** aufgerufen, überschreibt die freigegebenen Ausgänge
+  nach dem Anwenderprogramm. **Override aufheben** (Rechtsklick) bzw. **Alle Overrides
+  aufheben** (Menü *Ausgänge …*) setzt die Freigabe zurück; das geschieht auch beim
+  Ausschalten von *Ausgänge schreiben* und beim Schließen des IO-Checks.
+
+**Override-Baustein erzeugen …** (Menü *Ausgänge …*) legt aus den Ausgängen der IO-Liste
+eine Quelle an: Steuerung, Format (**SCL-Quelle für TIA Portal**, **SCL-** oder
+**AWL-Quelle für Step 7**), DB-Nummer (Vorgabe 100) und FC-Nummer (Step 7). Der DB enthält
+je Ausgang ``…_EN`` (Freigabe) und ``…_VAL`` (Wert, Kommentar mit Adresse und Symbol), der
+Baustein je Ausgang ``IF …_EN THEN Ausgang := …_VAL``. Die Mnemonik (``A``/``Q``) richtet sich
+nach der IO-Liste. Quelle übersetzen, den Aufruf am Ende von OB1 ergänzen und beides laden.
+Im TIA Portal muss der DB **nicht optimiert** sein und die Nummer aus dem Dialog haben
+(*Eigenschaften › Allgemein*), außerdem *PUT/GET-Kommunikation zulassen*.
+
+Der Aufbau des DB (Reihenfolge der Ausgänge, DB-Nummer) wird beim Erzeugen im Prüfstand
+gespeichert; der IO-Check schreibt genau dorthin. Kommen neue Ausgänge in die IO-Liste,
+meldet er sie als *nicht im Override-DB* – dann den Baustein neu erzeugen und laden.
+
+.. warning::
+
+   Der Override setzt die Logik des Anwenderprogramms für die freigegebenen Ausgänge außer
+   Kraft (auch Verriegelungen). Nur zur Inbetriebnahme verwenden, den Baustein danach
+   entfernen und die Anlage sichern.
+
 Was hat sich bewegt? (Vertauschungen)
 ----------------------------------------------------------------------
 

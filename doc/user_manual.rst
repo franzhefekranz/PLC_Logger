@@ -4475,6 +4475,56 @@ cannot be assigned this way. S7-1200/1500 are not asked again after the first at
 
    Photos of a signal (added on the PC or taken with the smartphone).
 
+.. _io-ausgaenge:
+
+Setting outputs
+----------------------------------------------------------------------
+
+Digital and analog outputs can be set from the IO check to test actuators (contactors,
+valves, positioners) – only with the ``s7`` driver (snap7).
+
+* **Write outputs** (toolbar, always off when opened) enables writing; when on it is shown
+  in red. Writing uses the reading connection, so first **Start reading**.
+* **Right-click in the list** on selected outputs: **✋ Set output: 1** or **: 0** (all
+  selected digital outputs) and **✋ Write analog value …** (exactly one analog output): the
+  value is entered in the **process unit** (e.g. *25 bar*) and converted to the PLC value
+  using the measuring range of the signal (0 … 100 bar → 0 … 27648, i.e. 6912). Before every
+  write a confirmation shows addresses, values and method (default *No*).
+* An output that has been set shows ✋ in the value column, the tooltip shows the value
+  written. Every write is recorded with the tester in the **event log**.
+
+A **running PLC program** rewrites the process image of the outputs in every cycle – an
+output written directly then only holds until the next cycle. Therefore the method is
+chosen under **Outputs …** (saved with the test project):
+
+* **Directly into the process image:** for a CPU without a program or with an empty one, or
+  outputs that the program does not write.
+* **Via override DB:** the IO check writes value and enable into a data block; a small
+  block, called **at the end of OB1**, overwrites the enabled outputs after the user
+  program. **Release override** (right-click) or **Release all overrides** (menu
+  *Outputs …*) resets the enable; this also happens when *Write outputs* is switched off and
+  when the IO check is closed.
+
+**Generate override block …** (menu *Outputs …*) creates a source from the outputs of the IO
+list: controller, format (**SCL source for TIA Portal**, **SCL** or **STL source for
+Step 7**), DB number (default 100) and FC number (Step 7). The DB contains ``…_EN``
+(enable) and ``…_VAL`` (value, comment with address and symbol) per output, the block
+``IF …_EN THEN output := …_VAL`` per output. The mnemonics (``A``/``Q``) follow the IO list.
+Compile the source, add the call at the end of OB1 and download both. In TIA Portal the DB
+must **not be optimized** and must have the number from the dialog (*Properties ›
+General*); also *permit PUT/GET communication*.
+
+The layout of the DB (order of the outputs, DB number) is saved with the test project when
+the block is generated; the IO check writes exactly there. If new outputs are added to the
+IO list, it reports them as *not in the override DB* – then generate and download the block
+again.
+
+.. warning::
+
+   The override disables the logic of the user program for the enabled outputs (including
+   interlocks). Use it for commissioning only, remove the block afterwards and secure the
+   plant.
+
 What has moved? (swapped signals)
 ----------------------------------------------------------------------
 

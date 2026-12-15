@@ -81,6 +81,7 @@ class IoSignal:
         self.error = ""                   # Lesefehler dieses Signals
         self.hw = ""                      # Störung der Hardware (Station ausgefallen, Baugruppe gestört), "" = OK
         self.hw_where = ""                # Ort der Baugruppe (z. B. „PN 100, Station 2, Steckplatz 3“)
+        self.forced = ""                  # vom IO-Check gesetzt (Text des geschriebenen Werts), "" = nicht gesetzt
         self.stable_since = 0.0           # Analog: Wert seit … in der Nähe eines Prüfpunkts
         self.stable_point = None
         self.logged = math.nan            # Analog: zuletzt gemeldeter Wert („Was hat sich bewegt?“)
@@ -1280,6 +1281,37 @@ class IoReader(threading.Thread):
         self.interval = max(0.05, interval_ms / 1000.0)
         self.demo = demo
         self.stop_evt = threading.Event()
+        self.jobs = queue.Queue()                  # Schreibaufträge (Ausgänge setzen), siehe submit
+
+    def submit(self, token, sig, steps, demo_value=None):
+        """Schreibauftrag: ``steps`` = [(Adresse, Typ, Wert), …] nacheinander schreiben (nach dem nächsten Lesen, über
+        dieselbe Verbindung). Ergebnis als ("written", Steuerung, token, Fehlertext oder "") in die Warteschlange.
+        Demo: ``demo_value`` wird der simulierte Wert des Signals (None: wieder frei)."""
+        self.jobs.put((token, sig, steps, demo_value))
+
+    def _do_jobs(self, reader, can_write=True):
+        """Anstehende Schreibaufträge ausführen; Rückgabe False bei Verbindungsfehler."""
+        ok = True
+        while True:
+            try:
+                token, _sig, steps, _dv = self.jobs.get_nowait()
+            except queue.Empty:
+                return ok
+            if not can_write:
+                self.out.put(("written", self.idx, token,
+                              tr("Der Treiber {0} kann nicht schreiben").format(self.plc.driver)))
+                continue
+            err = ""
+            for addr, dtype, value in steps:
+                try:
+                    reader.write(addr, dtype, value)
+                except ConnectionError as e:
+                    err, ok = str(e) or tr("Verbindung unterbrochen"), False
+                    break
+                except Exception as e:
+                    err = str(e) or type(e).__name__
+                    break
+            self.out.put(("written", self.idx, token, err))
 
     def stop(self):
         """Thread beenden lassen (wirkt beim nächsten Warten)."""
@@ -1328,6 +1360,9 @@ class IoReader(threading.Thread):
                 if v.address in reader.errors:
                     errors[k] = reader.errors[v.address]
             self.out.put(("values", self.idx, time.time(), values, errors))
+            if not self._do_jobs(reader, getattr(driver, "can_write", False)):
+                connected = False
+                _close(reader)
             self.stop_evt.wait(max(0.0, self.interval - (time.perf_counter() - t0)))
         _close(reader)
         self._status("aus", tr("Getrennt"))
@@ -1337,12 +1372,26 @@ class IoReader(threading.Thread):
         self._status("ok", tr("Demo-Modus (simulierte Werte)"))
         rnd = random.Random(1)
         state = [0.0] * len(self.signals)
-        breaks = {}
+        breaks, forced = {}, {}
         t0 = time.time()
         while not self.stop_evt.is_set():
             ts = time.time()
+            while True:                               # Schreibaufträge: Wert des Signals festhalten bzw. freigeben
+                try:
+                    token, sig, _steps, dv = self.jobs.get_nowait()
+                except queue.Empty:
+                    break
+                k = next((i for i, s in enumerate(self.signals) if s is sig), None)
+                if k is not None:
+                    if dv is None:
+                        forced.pop(k, None)
+                    else:
+                        forced[k] = float(dv)
+                self.out.put(("written", self.idx, token, ""))
             for k, s in enumerate(self.signals):
-                if s.binary:
+                if k in forced:
+                    state[k] = forced[k]
+                elif s.binary:
                     if rnd.random() < (0.004 if s.is_input else 0.001):
                         state[k] = 1.0 - state[k]
                 elif breaks.get(k, 0) > ts:

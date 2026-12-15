@@ -3348,6 +3348,12 @@
 @ Messpunkte
 > 
 
+@ Der Treiber {0} kann nicht schreiben
+> 
+
+@ Verbindung unterbrochen
+> 
+
 @ Treiber {0}: {1}
 > 
 
@@ -3441,6 +3447,9 @@
 > 
 
 @ Hardware: {0}
+> 
+
+@ Vom IO-Check gesetzt: {0}
 > 
 
 @ Gefiltert – Rechtsklick ändert den Filter
@@ -3620,6 +3629,30 @@
 @ {0} Foto(s) entfernen? Die Dateien werden gelöscht.
 > 
 
+@ Override-Baustein erzeugen
+> 
+
+@ Erzeugt aus den Ausgängen der IO-Liste einen Datenbaustein (je Ausgang Freigabe und Wert) und einen Baustein, der die freigegebenen Ausgänge überschreibt. Den Baustein am Ende von OB1 aufrufen, beides in die Steuerung laden. Danach schreibt der IO-Check bei „Über Override-DB“ in diesen DB. Nach Änderungen der IO-Liste neu erzeugen.
+> 
+
+@ Quelle:
+> 
+
+@ DB-Nummer:
+> 
+
+@ Step 7: Nummer der FC; im TIA Portal wird die Nummer automatisch vergeben
+> 
+
+@ FC-Nummer (Step 7):
+> 
+
+@ Override-Baustein speichern
+> 
+
+@ Quelle (*{0})
+> 
+
 @ IO-Liste importieren …
 > 
 
@@ -3711,6 +3744,18 @@
 > 
 
 @ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
+> 
+
+@ Ausgänge schreiben
+> 
+
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Nur S7 (snap7).
+> 
+
+@ Ausgänge …
+> 
+
+@ Weg zum Setzen der Ausgänge (direkt ins Prozessabbild oder über einen Override-DB) und Override-Baustein für die Steuerung erzeugen
 > 
 
 @ Was hat sich bewegt?
@@ -4047,6 +4092,96 @@
 > 
 
 @ ■ Lesen stoppen
+> 
+
+@ Direkt ins Prozessabbild
+> 
+
+@ Ausgang direkt schreiben – hält nur, wenn das SPS-Programm den Ausgang nicht selbst schreibt (z. B. CPU in STOP mit freigegebenen Ausgängen, leeres Programm)
+> 
+
+@ Über Override-DB
+> 
+
+@ Wert und Freigabe in einen Datenbaustein schreiben; ein Baustein am Ende von OB1 überschreibt die freigegebenen Ausgänge (wirkt auch bei laufendem Programm)
+> 
+
+@ Override-Baustein erzeugen …
+> 
+
+@ Alle Overrides aufheben
+> 
+
+@ Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten
+> 
+
+@ ✋ Ausgang setzen: {0} ({1})
+> 
+
+@ ✋ Analogwert schreiben …
+> 
+
+@ Genau einen Analogausgang markieren
+> 
+
+@ Override aufheben ({0})
+> 
+
+@ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
+> 
+
+@ Zuerst „Ausgänge schreiben“ in der Werkzeugleiste einschalten.
+> 
+
+@ Geschrieben wird über die Verbindung zum Lesen – zuerst „Lesen starten“.
+> 
+
+@ über Override-DB
+> 
+
+@ direkt ins Prozessabbild
+> 
+
+@ … und {0} weitere
+> 
+
+@ Folgende Ausgänge setzen ({0})?
+> 
+
+@ Achtung: Antriebe und Ventile können sich bewegen!
+> 
+
+@ Keine Verbindung zur Steuerung von {0} – zuerst „Lesen starten“.
+> 
+
+@ Analogwert schreiben
+> 
+
+@ {0} {1}\nWert in {2} ({3} … {4}):
+> 
+
+@ {0} {1} (SPS-Wert {2})
+> 
+
+@ {0}: nicht geschrieben – {1}
+> 
+
+@ direkt
+> 
+
+@ IO-Check: Ausgang {0} := {1} ({2})
+> 
+
+@ IO-Check: Override von {0} aufgehoben
+> 
+
+@ (Ereignisprotokoll: {0})
+> 
+
+@ Override-Baustein
+> 
+
+@ Override-Baustein für {0} Ausgänge gespeichert: {1}
 > 
 
 @ Foto von {0} nicht gespeichert: {1}
@@ -4907,6 +5042,17 @@
 @ ⚠ OPC-UA-Server: {0}
 > 
 
+# ---------------- plc_override.py
+
+@ SCL-Quelle für TIA Portal
+> 
+
+@ SCL-Quelle für Step 7
+> 
+
+@ AWL-Quelle für Step 7
+> 
+
 # ---------------- plc_pid.py
 
 @ SIMC (Skogestad)
@@ -5433,9 +5579,6 @@
 > 
 
 @ Steuertabelle: {0} {1} ({2}) := {3} (vorher {4})
-> 
-
-@ (Ereignisprotokoll: {0})
 > 
 
 # ---------------- plc_trigger_dialog.py

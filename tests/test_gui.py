@@ -462,6 +462,100 @@ def test_control_table(qt_log, tmp_path, monkeypatch):
         srv.stop()
 
 
+def test_iocheck_set_outputs(qt_log, tmp_path, monkeypatch):
+    """IO-Check „Ausgänge schreiben“ gegen den snap7-Server: Freigabe, Rückfrage, direkt ins Prozessabbild, Analogwert
+    in Prozessgröße, Override-Baustein erzeugen und über den Override-DB schreiben, aufheben, Ereignisprotokoll."""
+    import socket
+    import struct
+    pytest.importorskip("snap7")
+    try:
+        from snap7.server import Server
+        from snap7.type import SrvArea
+    except Exception:
+        pytest.skip("python-snap7 ohne Python-Server (Version < 3)")
+    from snap7.client import Client
+    from PySide6.QtWidgets import QMessageBox
+    import plc_common
+    import plc_iocheck as io
+    import plc_iocheck_dialog as d
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    pa, db100 = bytearray(300), bytearray(16)
+    srv = Server()
+    srv.register_area(SrvArea.PA, 0, pa)
+    srv.register_area(SrvArea.DB, 100, db100)
+    srv.start(tcp_port=port)
+    orig = Client.connect
+    monkeypatch.setattr(Client, "connect", lambda self, ip, rack, slot, tcp_port=102: orig(self, ip, rack, slot, port))
+    answers = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: answers.append(self.text()) or QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: answers.append(a[2]))
+    conn = plc_common.default_connection()
+    conn["csv_ordner"] = str(tmp_path)
+    plc = plc_common.Plc(name="S7", driver="s7", params={"ip": "127.0.0.1", "rack": 0, "slot": 2})
+    cfg = str(tmp_path / "k.json")
+    plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=[plc])
+    w = d.IoCheckWindow(config_path=cfg)
+    try:
+        do = io.new_signal("A4.0", symbol="Motor")
+        ao = io.new_signal("AW256", symbol="Ventil", range_text="0..100 bar")
+        ao.raw_min, ao.raw_max = 0.0, 27648.0
+        w.project.signals = [do, ao, io.new_signal("E0.0")]
+        w._rebuild()
+        w.view.selectAll()
+        texts = [a.text() for a in w.table_menu().actions()]
+        assert "✋ Ausgang setzen: 1 (1)" in texts
+        assert not next(a for a in w.table_menu().actions() if a.text() == "✋ Ausgang setzen: 1 (1)").isEnabled()
+        w.write_outputs([do], 1)                                      # ohne Freigabe: Hinweis, nichts geschrieben
+        assert "Ausgänge schreiben" in answers.pop()
+        w.chk_write.setChecked(True)
+        w.write_outputs([do], 1)                                      # ohne Lesen: Hinweis
+        assert "Lesen starten" in answers.pop()
+        w.start_reading()
+
+        def settle():
+            for _ in range(100):
+                wait(50)
+                if not w.pending_writes:
+                    break
+            wait(100)
+        w.write_outputs([do], 1)
+        assert "A4.0  Motor  :=  1" in answers[-1] and "direkt" in answers[-1]
+        settle()
+        assert pa[4] & 1 and do.forced == "1" and d.value_text(do).startswith("✋")
+        w.write_analog(ao, 25)
+        assert "25 bar (SPS-Wert 6912)" in answers[-1]
+        settle()
+        assert struct.unpack_from(">h", pa, 256)[0] == 6912
+        # Override-Baustein erzeugen -> Weg „über Override-DB“, Aufbau im Prüfstand
+        src = w.make_override_source(str(tmp_path / "ov.scl"), "tia_scl", 100, 100)
+        text = open(src, encoding="utf-8").read()
+        assert "%A4.0 := \"IO_Override_DB\".Q4_0_VAL;" in text and "Motor" in text
+        assert w._out_way() == "override" and w._options()["ausgaenge"]["aufbau"]["S7"] == {
+            "db": 100, "adressen": ["A4.0", "AW256"]}
+        w.write_analog(ao, 50)
+        assert "über Override-DB" in answers[-1]
+        settle()
+        assert struct.unpack_from(">h", db100, 2)[0] == 13824 and db100[0] in (0b100, 1)    # Freigabe Bit 0.2
+        w.release_outputs([ao])
+        settle()
+        assert not ao.forced and db100[0] & 0b100 == 0
+        from plc_events import event_log_path
+        log = open(event_log_path(conn), encoding="utf-8-sig").read()
+        assert "IO-Check: Ausgang A4.0 Motor := 1 (direkt)" in log
+        assert "IO-Check: Ausgang AW256 Ventil := 50 bar (SPS-Wert 13824) (Override-DB)" in log
+        assert "Override von AW256 Ventil aufgehoben" in log
+        dlg = d.OverrideDialog(w, w.plcs, w.out_opts)
+        assert dlg.sp_db.value() == 100 and dlg.cb_fmt.currentData() == "tia_scl"
+        dlg.close()
+        w.stop_reading()
+        w.dirty = False
+    finally:
+        _close(w)
+        srv.stop()
+
+
 def test_netpanel_touch(qapp, demo_config):
     """Netzwerk-Panel: Übersicht mit IP und Webserver-QR, feste Adresse per Zifferntastatur, WLAN verbinden."""
     import plc_netpanel
