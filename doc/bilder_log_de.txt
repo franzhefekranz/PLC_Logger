@@ -1,0 +1,6 @@
+Bildschirm: 1024 x 720, Stil: windows11
+Bild: iocheck_ausgang_rueckfrage.png (473 x 285)
+Bild: iocheck_ausgaenge.png (719 x 414)
+Bild: iocheck_override.png (656 x 406)
+Bild: steuertabelle.png (1150 x 360)
+Fertig.
