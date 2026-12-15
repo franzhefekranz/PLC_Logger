@@ -65,12 +65,15 @@ jobs:
         run: |
           # VictoriaMetrics für das Bild „Speicherplatz“ (im selben Schritt, damit der Server weiterläuft)
           V=v1.128.0
-          curl -sSfL -o "$RUNNER_TEMP/vm.zip" \
-            "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/$V/victoria-metrics-windows-amd64-$V.zip"
-          unzip -q -o "$RUNNER_TEMP/vm.zip" -d "$RUNNER_TEMP/vm"
-          "$RUNNER_TEMP/vm/victoria-metrics-windows-amd64-prod.exe" -storageDataPath="$RUNNER_TEMP/vmdata" \
-            -httpListenAddr=127.0.0.1:8428 -retentionPeriod=1y > "$RUNNER_TEMP/vm.log" 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8428/health >/dev/null && break; sleep 1; done
+          # (ohne VictoriaMetrics fehlt nur dieses Bild; das Windows-Abbild hat kein unzip -> PowerShell)
+          if curl -sSfL -o "$RUNNER_TEMP/vm.zip" \
+              "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/$V/victoria-metrics-windows-amd64-$V.zip" \
+            && powershell -NoProfile -Command "Expand-Archive -Force -Path '$RUNNER_TEMP/vm.zip' -DestinationPath '$RUNNER_TEMP/vm'"
+          then
+            "$RUNNER_TEMP/vm/victoria-metrics-windows-amd64-prod.exe" -storageDataPath="$RUNNER_TEMP/vmdata" \
+              -httpListenAddr=127.0.0.1:8428 -retentionPeriod=1y > "$RUNNER_TEMP/vm.log" 2>&1 &
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:8428/health >/dev/null && break; sleep 1; done
+          fi
           curl -sf http://127.0.0.1:8428/health >/dev/null && export PLC_VM_URL=http://127.0.0.1:8428
           python tools/make_screenshots.py --lang de --only "${{ inputs.nur }}" 2>&1 | tee doc/bilder_log_de.txt
           python tools/make_screenshots.py --lang en --only "${{ inputs.nur }}" 2>&1 | tee doc/bilder_log_en.txt
