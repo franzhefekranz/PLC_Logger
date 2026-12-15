@@ -78,6 +78,9 @@ importieren: `plc_about`, `plc_branding`, `plc_event_viewer`, `plc_filedlg`, `pl
 * `plc_filedlg` – Datei- und Ordnerdialoge, die sich je Dialog den zuletzt benutzten Ordner merken.
 * `plc_netscan` – Netzwerk nach Steuerungen durchsuchen (EtherNet/IP-Rundruf, Portsuche, S7-Kennung); Fenster dazu
   `plc_netscan_dialog` (Konfigurationsprogramm).
+* `plc_hwinfo` – Hardware-Aufbau einer S7-300/400 aus den Systemzustandslisten (Baugruppen, DP-/PROFINET-Stationen
+  mit Zustand) und PROFINET-Suche per DCP (pnio-dcp); Fenster dazu `plc_hwinfo_dialog` (Konfigurationsprogramm,
+  IO-Check).
 
 **Auswertung** – `plc_analysis` (XY, FFT), `plc_pid` (Regleroptimierung), `plc_export` (CSV/Excel),
 `plc_csvjoin` (Aufzeichnungen zusammenfügen), `plc_iocheck` (Logik des IO-Checks). Die zugehörigen Fenster liegen

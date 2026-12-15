@@ -632,7 +632,13 @@
 @ Netzwerk durchsuchen …
 > 
 
+@ Hardware …
+> 
+
 @ Erreichbare Steuerungen im Netzwerk suchen und als Steuerung übernehmen
+> 
+
+@ Hardware-Aufbau der markierten S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
 > 
 
 @ Projektname:
@@ -2973,6 +2979,181 @@
 @ Headless-Logger „{0}“ wird beendet …
 > 
 
+# ---------------- plc_hwinfo.py
+
+@ deaktiviert
+> 
+
+@ nicht verfügbar
+> 
+
+@ falscher Typ
+> 
+
+@ gestört
+> 
+
+@ OK
+> 
+
+@ ausgefallen
+> 
+
+@ PROFINET-IO-System {0}
+> 
+
+@ DP-Mastersystem {0}
+> 
+
+@ Zentrale Baugruppenträger …
+> 
+
+@ Die CPU liefert keine Baugruppenliste (SZL 0x0D91) – S7-1200/1500 über PUT/GET unterstützen sie nicht.
+> 
+
+@ Systeme suchen … {0}
+> 
+
+@ {0}, Station {1} …
+> 
+
+@ Für die PROFINET-Suche fehlt die Bibliothek pnio-dcp (pip install pnio-dcp).
+> 
+
+@ Keine Berechtigung für Rohdaten im Netzwerk: unter Linux als Administrator starten (oder dem Programm die Fähigkeit CAP_NET_RAW geben).
+> 
+
+@ Die PROFINET-Suche wird auf diesem Betriebssystem nicht unterstützt.
+> 
+
+@  Unter Windows muss Npcap installiert sein (https://npcap.com).
+> 
+
+@ PROFINET-Suche nicht möglich: {0}
+> 
+
+@ Stromversorgung
+> 
+
+@ Steckplatz
+> 
+
+@ Station: {0}
+> 
+
+@ Baugruppenträger {0}
+> 
+
+@ Station {0}: {1}
+> 
+
+@ PROFINET-Teilnehmer im Netz (DCP)
+> 
+
+# ---------------- plc_hwinfo_dialog.py
+
+@ Gerätename
+> 
+
+@ IP-Adresse
+> 
+
+@ MAC-Adresse
+> 
+
+@ Gerätefamilie
+> 
+
+@ Subnetzmaske
+> 
+
+@ Hardware und Busteilnehmer
+> 
+
+@ Steckplatz der CPU: S7-300 meist 2, S7-400 meist 3
+> 
+
+@ Lesen
+> 
+
+@ CPU-Adresse:
+> 
+
+@ Rack:
+> 
+
+@ Steckplatz:
+> 
+
+@ Liest aus einer S7-300/400 die zentralen Baugruppenträger, die DP-Mastersysteme und PROFINET-IO-Systeme mit dem Zustand jeder Station und ihren Baugruppen (Systemzustandslisten). S7-1200/1500 liefern diese Listen nicht.
+> 
+
+@ Aufbau
+> 
+
+@ IP-Adresse der eigenen Netzwerkschnittstelle, über die gesucht wird
+> 
+
+@ Suchen
+> 
+
+@ Eigene Schnittstelle:
+> 
+
+@ Wartezeit:
+> 
+
+@ Sucht alle PROFINET-Geräte im eigenen Netzsegment (DCP) – auch solche, deren IP-Adresse nicht ins eigene Netz passt. Windows braucht dafür Npcap, Linux Administratorrechte.
+> 
+
+@ Doppelklick: Adresse für „Hardware (CPU)“ übernehmen
+> 
+
+@ Hardware (CPU)
+> 
+
+@ PROFINET-Teilnehmer (DCP)
+> 
+
+@ Als Text kopieren
+> 
+
+@ Bitte die IP-Adresse der CPU angeben.
+> 
+
+@ Suche PROFINET-Geräte …
+> 
+
+@ Baugruppe
+> 
+
+@ Steckplatz {0}: {1}
+> 
+
+@ {0} gestört
+> 
+
+@ {0} Stationen, alle OK
+> 
+
+@ {0} von {1} Stationen gestört/ausgefallen
+> 
+
+@ Station {0}
+> 
+
+@ {0} Station(en) gestört oder ausgefallen.
+> 
+
+@ Alles in Ordnung.
+> 
+
+@ {0} PROFINET-Gerät(e) gefunden.
+> 
+
+@ Textdatei (*.txt)
+> 
+
 # ---------------- plc_iocheck.py
 
 @ Digitaleingang
@@ -2985,9 +3166,6 @@
 > 
 
 @ Analogausgang
-> 
-
-@ OK
 > 
 
 @ Fehler
@@ -3500,6 +3678,9 @@
 > 
 
 @ Nur die Signale lesen, die Suchfeld, Auswahllisten und Spaltenfilter gerade anzeigen (weniger Last für Steuerung und Netz); ändert sich der Filter, wird neu gestartet
+> 
+
+@ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
 > 
 
 @ Was hat sich bewegt?
@@ -4139,9 +4320,6 @@
 @ WLAN an
 > 
 
-@ Suchen
-> 
-
 @ IP-Einstellung
 > 
 
@@ -4173,9 +4351,6 @@
 > 
 
 @ Steuerung wählen (antippen = nächste)
-> 
-
-@ Lesen
 > 
 
 @ UTC
@@ -4355,9 +4530,6 @@
 > 
 
 @ Serien-Nr. {0}
-> 
-
-@ Station {0}
 > 
 
 @ Steckplatz {0}
@@ -4895,9 +5067,6 @@
 > 
 
 @ [{0}] Variable {1}: {2}
-> 
-
-@ deaktiviert
 > 
 
 @ keine Variablen zugeordnet
@@ -5631,9 +5800,6 @@
 > 
 
 @ TwinCAT 2/3 über ADS (AMS/TCP), symbolisch oder Indexgruppe/-offset; Route erforderlich
-> 
-
-@ IP-Adresse
 > 
 
 @ TwinCAT auf diesem Rechner: 127.0.0.1 (keine Route nötig, eigene AMS-Net-ID leer lassen)

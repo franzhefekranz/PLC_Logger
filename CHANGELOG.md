@@ -14,6 +14,20 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Dialog **Hardware und Busteilnehmer** (Konfigurationsprogramm: *Hardware …* bei den Steuerungen, IO-Check:
+  Werkzeugleiste): liest aus einer S7-300/400 über die Systemzustandslisten den Aufbau als Baum – CPU mit
+  Bestellnummer und Firmware, zentrale Baugruppenträger, DP-Mastersysteme und PROFINET-IO-Systeme mit jeder
+  projektierten Station, deren Zustand (OK, gestört, ausgefallen, deaktiviert, falscher Typ) und Baugruppen mit
+  Steckplatz und Adresse. Zweiter Reiter: PROFINET-Teilnehmer im Netzsegment per DCP (Gerätename, IP, MAC, Familie;
+  Windows braucht Npcap, Linux Administratorrechte). Ausgabe als Text (kopieren, speichern). Neue Module
+  `plc_hwinfo`, `plc_hwinfo_dialog`; neue Abhängigkeit `pnio-dcp`.
+
+### Build
+
+- Builds nehmen `plc_ttf` (eingebettete PDF-Schrift seit 3.27.0) ausdrücklich auf.
+
 ## [3.27.0] – 2026-12-14
 
 ### Inkompatibel

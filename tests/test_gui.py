@@ -297,6 +297,60 @@ def test_config_variable_extra_charts(qt_log, demo_config, tmp_path):
     _close(w)
 
 
+def test_hwinfo_dialog(qt_log, tmp_path):
+    """Dialog „Hardware und Busteilnehmer“: Baum mit Rack, PROFINET- und DP-Stationen (Zustand), DCP-Liste,
+    Doppelklick übernimmt die Adresse, Text speichern; Fehler beim Lesen als Meldung."""
+    import plc_hwinfo
+    import plc_hwinfo_dialog
+    from test_logic import _hw_fake_client
+    seen = []
+
+    def reader(ip, rack, slot, progress, cancel):
+        seen.append((ip, rack, slot))
+        return plc_hwinfo.read_hw(_hw_fake_client(), progress, cancel)
+
+    devs = [plc_hwinfo.DcpDevice("cpu315", "192.168.0.1", "00:1b:1b:00:00:01", family="S7-300"),
+            plc_hwinfo.DcpDevice("et200-links", "192.168.0.11", "00:1b:1b:00:00:02", family="ET200SP")]
+    w = plc_hwinfo_dialog.HwInfoDialog(None, "192.168.0.1", 0, 2, reader=reader, dcp=lambda ip, t: devs)
+    w.show()
+    w.read_or_stop()
+    for _ in range(100):
+        if w.hw is not None:
+            break
+        wait(30)
+    assert seen == [("192.168.0.1", 0, 2)]
+    root = w.tree.topLevelItem(0)
+    assert root.text(0).startswith("CPU 315-2 PN/DP")
+    labels = [root.child(k).text(0) for k in range(root.childCount())]
+    assert labels[0] == "Baugruppenträger 0" and "PROFINET-IO-System 100" in labels and "DP-Mastersystem 1" in labels
+    pn = root.child(labels.index("PROFINET-IO-System 100"))
+    assert [pn.child(k).text(2) for k in range(pn.childCount())] == ["gestört", "ausgefallen", "deaktiviert"]
+    assert "gestört oder ausgefallen" in w.lbl_hw.text()
+    w.tabs.setCurrentIndex(1)
+    w.scan_dcp()
+    for _ in range(100):
+        if w.devices:
+            break
+        wait(30)
+    assert w.table.rowCount() == 2 and w.table.item(1, 0).text() == "et200-links"
+    w._take_ip(w.table.item(1, 1))
+    assert w.ed_ip.text() == "192.168.0.11" and w.tabs.currentIndex() == 0
+    qt_log.file = str(tmp_path / "hw.txt")
+    w.save()
+    text = open(qt_log.file, encoding="utf-8").read()
+    assert "Station 2: ausgefallen" in text and "et200-links" in text
+    w.reader = lambda *a: (_ for _ in ()).throw(RuntimeError("keine Verbindung"))
+    w.read_or_stop()
+    for _ in range(100):
+        if not w._busy():
+            break
+        wait(30)
+    wait(200)
+    assert "keine Verbindung" in w.lbl_hw.text()
+    w.reject()
+    _close(w)
+
+
 def test_netpanel_touch(qapp, demo_config):
     """Netzwerk-Panel: Übersicht mit IP und Webserver-QR, feste Adresse per Zifferntastatur, WLAN verbinden."""
     import plc_netpanel

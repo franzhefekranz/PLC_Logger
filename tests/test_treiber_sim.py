@@ -247,3 +247,29 @@ def test_tia_tls_without_password_writes_no_keylog(tmp_path, monkeypatch):
         assert not any(calls), calls                       # keine Schlüsseldatei gesetzt
     finally:
         srv.stop()
+
+
+def test_hwinfo_with_snap7_server():
+    """Hardware lesen gegen den snap7-Server: CPU-Kennung kommt an; der Server kennt keine Baugruppenlisten
+    (SZL 0x0D91) – das ergibt den Hinweis statt eines Fehlers."""
+    pytest.importorskip("snap7")
+    try:
+        from snap7.server import Server
+    except Exception:
+        pytest.skip("python-snap7 ohne Python-Server (Version < 3)")
+    from snap7.client import Client
+    import plc_hwinfo
+    port = _free_port()
+    srv = Server()
+    srv.start(tcp_port=port)
+    c = Client()
+    try:
+        c.connect("127.0.0.1", 0, 2, port)
+        hw = plc_hwinfo.read_hw(c)
+        assert "315" in hw.cpu.get("module", "") and hw.cpu.get("order", "").startswith("6ES7")
+        assert not hw.racks and not hw.systems and hw.notes
+    finally:
+        try:
+            c.disconnect()
+        finally:
+            srv.stop()

@@ -3013,3 +3013,133 @@ def test_extra_charts_parse_and_roundtrip(tmp_path):
     doc = json.load(open(path, encoding="utf-8"))
     assert doc["variablen"][0]["weitere_diagramme"] == "2,2" and "weitere_diagramme" not in doc["variablen"][1]
     assert [v.extra for v in pc.load_config(path, alle=True)[2]] == [[(1, 1)], []]
+
+
+def _hw_fake_client():
+    """Ersatz für snap7.client.Client mit Systemzustandslisten einer S7-300: Rack 0 (PS, CPU, DI, DO gestört),
+    PROFINET-IO-System 100 mit Stationen 1 (OK), 2 (ausgefallen), 3 (deaktiviert), DP-Mastersystem 1 mit Station 5."""
+    import struct
+
+    def rec(adr1, adr2, log, st=0, at=0, io=0x02, ident=0):
+        return struct.pack(">8H", adr1, adr2, log, st, at, 0, ident << 8 | io, 0x0011)
+
+    def lst(*recs):
+        return struct.pack(">HH", 16, len(recs)) + b"".join(recs)
+
+    def bits(index, stations, collect=True):
+        b = bytearray(256)
+        for n in list(stations) + ([0] if collect and stations else []):
+            b[n // 8] |= 1 << (n % 8)
+        return struct.pack(">HHH", 258, 1, index) + bytes(b)
+    import plc_hwinfo as h
+    szl = {
+        (0x0D91, 0): lst(rec(0, 0x01FF, 0, io=0), rec(0, 0x0200, 0x7FFF, st=0x00C0), rec(0, 0x0400, 0, ident=0xB4),
+                         rec(0, 0x0500, 4, io=0x03, ident=0xB5)),
+        (0x0094, 100): bits(100, [1, 2, 3]), (0x0294, 100): bits(100, [1]), (0x0194, 100): bits(100, [3]),
+        (0x0694, 100): bits(100, []), (0x0794, 100): bits(100, []),
+        (0x0D91, h.pn_index(100, 1)): lst(rec(0x8001, 1, 256, 0x8101, 0x8101, ident=0xB4),
+                                          rec(0x8001, 2, 260, 0x8101, 0x8102, ident=0xB5)),
+        (0x0D91, h.pn_index(100, 2)): lst(rec(0x8002, 1, 270, io=0x04, ident=0xB4)),
+        (0x0094, 1): bits(1, [5]), (0x0294, 1): bits(1, [5]), (0x0694, 1): bits(1, [5]),
+        (0x0D91, h.dp_index(1, 5)): lst(rec(0x0105, 0x0400, 512, ident=0xB4)),
+    }
+
+    class Order:
+        OrderCode, V1, V2, V3 = b"6ES7 315-2EH14-0AB0", 3, 2, 8
+
+    class Info:
+        ModuleTypeName, ASName, SerialNumber, ModuleName = b"CPU 315-2 PN/DP", b"Anlage", b"S C-123", b"CPU"
+
+    class Client:
+        calls = []
+
+        def read_szl(self, szl_id, index=0):
+            self.calls.append((szl_id, index))
+            if (szl_id, index) not in szl:
+                raise RuntimeError("Read SZL failed (0x05)")
+            return szl[(szl_id, index)]
+
+        def get_cpu_info(self):
+            return Info()
+
+        def get_order_code(self):
+            return Order()
+    return Client()
+
+
+def test_hwinfo_read_and_parse():
+    """Hardware-Aufbau aus den SZL: Rack 0 mit Baugruppen und Adressen, PROFINET-Stationen (OK, ausgefallen,
+    deaktiviert, falscher Typ), DP-Station mit Diagnose; Text-Ausgabe; INDEX-Kodierung."""
+    import plc_hwinfo as h
+    assert h.pn_index(100, 1) == 0x8001 and h.pn_index(115, 2047) == 0x8000 | 15 << 11 | 2047
+    assert h.dp_index(1, 5) == 0x0105
+    c = _hw_fake_client()
+    progress = []
+    hw = h.read_hw(c, progress.append)
+    assert hw.cpu == {"module": "CPU 315-2 PN/DP", "station": "Anlage", "serial": "S C-123", "name": "CPU",
+                      "order": "6ES7 315-2EH14-0AB0", "version": "V3.2.8"}
+    rack = hw.racks[0]
+    assert [r.number for r in hw.racks] == [0]
+    assert [(m.slot, m.kind, m.address_text(), m.status_text()) for m in rack.modules] == [
+        (1, "PS", "", "OK"), (2, "CPU", "", "OK"), (4, "", "E 0", "OK"), (5, "", "A 4", "gestört")]
+    pn = next(s for s in hw.systems if s.sys_id == 100)
+    assert pn.kind == "PROFINET" and [st.number for st in pn.stations] == [1, 2, 3]
+    st1, st2, st3 = pn.stations
+    assert [(m.slot, m.address_text(), m.status_text()) for m in st1.modules] == [(1, "E 256", "OK"),
+                                                                                   (2, "A 260", "falscher Typ")]
+    assert st1.status_text() == "gestört" and st2.status_text() == "ausgefallen" and st3.status_text() == "deaktiviert"
+    dp = next(s for s in hw.systems if s.sys_id == 1)
+    assert dp.kind == "PROFIBUS DP" and dp.stations[0].status_text() == "gestört"
+    assert {(s.sys_id, st.number) for s, st in hw.failed()} == {(100, 1), (100, 2), (1, 5)}
+    text = h.as_text(hw, [h.DcpDevice("et200-links", "192.168.0.11", "00:1b:1b:00:00:01", family="ET200SP")])
+    assert "Steckplatz 5: A 4 – gestört" in text and "PROFINET-IO-System 100" in text
+    assert "Station 2: ausgefallen" in text and "et200-links  192.168.0.11" in text
+    assert progress and (0x0D91, 21) in c.calls                     # alle Racks abgefragt
+    # S7-1500 o. ä.: keine Baugruppenliste -> Hinweis, keine Racks
+    c2 = _hw_fake_client()
+    c2.read_szl = lambda *a: (_ for _ in ()).throw(RuntimeError("nicht unterstützt"))
+    hw2 = h.read_hw(c2)
+    assert not hw2.racks and not hw2.systems and "S7-1200/1500" in hw2.notes[0]
+    # Abbruch
+    assert not h.read_hw(_hw_fake_client(), cancel=lambda: True).racks
+
+
+def test_hwinfo_szl_payload_snap7():
+    """szl_payload mit der S7SZL-Struktur von python-snap7 3.x (Daten ab LENTHDR)."""
+    import struct
+    snap7_type = pytest.importorskip("snap7.type")
+    import plc_hwinfo as h
+    data = struct.pack(">HH", 16, 2) + bytes(range(32))
+    szl = snap7_type.S7SZL()
+    szl.Header.LengthDR, szl.Header.NDR = len(data), 1
+    for i, b in enumerate(data):
+        szl.Data[i] = b
+    if not h._legacy_snap7():
+        assert h.szl_payload(szl) == (16, 2, bytes(range(32)))
+    assert h.szl_payload(b"\x00") == (0, 0, b"")
+
+
+def test_hwinfo_dcp_errors(monkeypatch):
+    """DCP-Suche: fehlende Bibliothek und Rechte als verständliche Meldung; Geräte sortiert."""
+    import sys
+    import types
+    import plc_hwinfo as h
+    monkeypatch.setitem(sys.modules, "pnio_dcp", None)
+    with pytest.raises(RuntimeError, match="pnio-dcp"):
+        h.dcp_scan("192.168.0.2")
+    mod = types.ModuleType("pnio_dcp")
+
+    class DCP:
+        def __init__(self, ip):
+            if ip == "x":
+                raise PermissionError("Operation not permitted")
+
+        def identify_all(self, timeout=1):
+            dev = types.SimpleNamespace
+            return [dev(name_of_station="b", IP="192.168.0.20", MAC="m2"),
+                    dev(name_of_station="a", IP="192.168.0.3", MAC="m1", family="S7-300")]
+    mod.DCP = DCP
+    monkeypatch.setitem(sys.modules, "pnio_dcp", mod)
+    with pytest.raises(RuntimeError, match="Linux"):
+        h.dcp_scan("x")
+    assert [d.name for d in h.dcp_scan("192.168.0.2")] == ["a", "b"]

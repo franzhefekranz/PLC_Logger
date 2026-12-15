@@ -1305,6 +1305,9 @@ class IoCheckWindow(QMainWindow):
                                        "neu gestartet"))
         self.chk_visible.toggled.connect(self._reading_filter_changed)
         tb.addWidget(self.chk_visible)
+        act(tr("Hardware …"), self.show_hardware,
+            tr("Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und "
+               "PROFINET-Teilnehmer im Netz"))
         tb.addSeparator()
         # Seitenleiste „Was hat sich bewegt?“ ein-/ausblenden (persönliche Einstellung, Standard: sichtbar)
         self.act_moved = QAction(tr("Was hat sich bewegt?"), self)
@@ -2230,6 +2233,13 @@ class IoCheckWindow(QMainWindow):
             if os.path.exists(path) and os.path.getsize(path):
                 raise ValueError(tr("{0} ist keine Konfiguration des PLC Datenloggers.").format(os.path.basename(path)))
             save_config(default_connection(), [Chart()], [], path, plcs=list(self.plcs) or None, fresh=True)
+
+    def show_hardware(self):
+        """Hardware und Busteilnehmer (plc_hwinfo_dialog) für die erste S7-Steuerung des Prüfstands."""
+        from plc_hwinfo_dialog import HwInfoDialog
+        p = next((x for x in self.plcs if getattr(x, "driver", "") == "s7"), None)
+        prm = p.params if p is not None else {}
+        HwInfoDialog(self, str(prm.get("ip", "")), int(prm.get("rack", 0) or 0), int(prm.get("slot", 2) or 2)).exec()
 
     def _project_title(self):
         """Titel für Webseite und Protokoll: Projektname der Konfiguration, sonst Name der Datei."""

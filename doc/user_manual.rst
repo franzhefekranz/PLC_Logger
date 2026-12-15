@@ -470,6 +470,34 @@ The upper part of the window is divided into several tabs.
    Scan network: controllers found with identity and driver suggestion; the address
    already configured is not preselected.
 
+.. _hardware-busteilnehmer:
+
+**Hardware …** (also in the toolbar of the IO check) opens the dialog **Hardware and bus
+devices** for the selected S7 controller:
+
+* Tab **Hardware (CPU)** – reads the configuration of an **S7-300/400** (IP, rack, slot
+  of the CPU; S7-300 usually slot 2, S7-400 usually 3) as a tree: CPU with order number
+  and firmware, the central racks with each module (slot, address such as ``E 0`` /
+  ``A 4``, status), the DP master systems and PROFINET IO systems with each configured
+  station and its modules. The status is shown in colour next to it: *OK*, *faulty*
+  (module reports an error, with PROFINET also *wrong type*), *failed* (station not
+  reachable), *deactivated*, *not available*. Faulty and failed stations are expanded,
+  the status line gives their number. The basis are the system status lists of the CPU
+  (module status ``xy91``, station status ``xy94``); names of PROFINET devices are not in
+  there, the stations appear with their number. **S7-1200/1500** provide these lists
+  neither via PUT/GET nor via the driver ``tia`` – there only the CPU appears with a
+  note.
+* Tab **PROFINET devices (DCP)** – searches via the given own interface all PROFINET
+  devices in the network segment (device name, IP, MAC, device family), also those whose
+  IP address does not fit the own network, and for all CPU families. Double-click takes
+  the address over into the first tab. The search needs access to raw network data: on
+  **Windows** the program **Npcap** (https://npcap.com, not included in the installation
+  package), on **Linux** administrator rights or the capability ``CAP_NET_RAW``; if
+  missing, the dialog names the reason.
+
+**Copy as text** and **Save …** output configuration and device list as text (e.g. for
+the commissioning report).
+
 **Connection settings dialog.** The dialog is built from the driver's parameters
 (text fields, numbers, choice lists, password fields). Rarely needed parameters are in
 the *Advanced* section. At the bottom the dialog shows whether the required library is

@@ -632,8 +632,14 @@
 @ Netzwerk durchsuchen …
 > Scan network …
 
+@ Hardware …
+> Hardware …
+
 @ Erreichbare Steuerungen im Netzwerk suchen und als Steuerung übernehmen
 > Search the network for reachable controllers and add them as controllers
+
+@ Hardware-Aufbau der markierten S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
+> Hardware configuration of the selected S7-300/400 (modules, stations on PROFIBUS/PROFINET with status) and PROFINET devices in the network
 
 @ Projektname:
 > Project name:
@@ -2973,6 +2979,181 @@
 @ Headless-Logger „{0}“ wird beendet …
 > Stopping headless logger “{0}” …
 
+# ---------------- plc_hwinfo.py
+
+@ deaktiviert
+> disabled
+
+@ nicht verfügbar
+> not available
+
+@ falscher Typ
+> wrong type
+
+@ gestört
+> faulty
+
+@ OK
+> OK
+
+@ ausgefallen
+> failed
+
+@ PROFINET-IO-System {0}
+> PROFINET IO system {0}
+
+@ DP-Mastersystem {0}
+> DP master system {0}
+
+@ Zentrale Baugruppenträger …
+> Central racks …
+
+@ Die CPU liefert keine Baugruppenliste (SZL 0x0D91) – S7-1200/1500 über PUT/GET unterstützen sie nicht.
+> The CPU does not return a module list (SSL 0x0D91) – S7-1200/1500 do not support it via PUT/GET.
+
+@ Systeme suchen … {0}
+> Searching systems … {0}
+
+@ {0}, Station {1} …
+> {0}, station {1} …
+
+@ Für die PROFINET-Suche fehlt die Bibliothek pnio-dcp (pip install pnio-dcp).
+> The PROFINET search needs the library pnio-dcp (pip install pnio-dcp).
+
+@ Keine Berechtigung für Rohdaten im Netzwerk: unter Linux als Administrator starten (oder dem Programm die Fähigkeit CAP_NET_RAW geben).
+> No permission for raw network data: on Linux start as administrator (or give the program the capability CAP_NET_RAW).
+
+@ Die PROFINET-Suche wird auf diesem Betriebssystem nicht unterstützt.
+> The PROFINET search is not supported on this operating system.
+
+@  Unter Windows muss Npcap installiert sein (https://npcap.com).
+>  On Windows, Npcap must be installed (https://npcap.com).
+
+@ PROFINET-Suche nicht möglich: {0}
+> PROFINET search not possible: {0}
+
+@ Stromversorgung
+> Power supply
+
+@ Steckplatz
+> Slot
+
+@ Station: {0}
+> Station: {0}
+
+@ Baugruppenträger {0}
+> Rack {0}
+
+@ Station {0}: {1}
+> Station {0}: {1}
+
+@ PROFINET-Teilnehmer im Netz (DCP)
+> PROFINET devices in the network (DCP)
+
+# ---------------- plc_hwinfo_dialog.py
+
+@ Gerätename
+> Device name
+
+@ IP-Adresse
+> IP address
+
+@ MAC-Adresse
+> MAC address
+
+@ Gerätefamilie
+> Device family
+
+@ Subnetzmaske
+> Subnet mask
+
+@ Hardware und Busteilnehmer
+> Hardware and bus devices
+
+@ Steckplatz der CPU: S7-300 meist 2, S7-400 meist 3
+> Slot of the CPU: S7-300 usually 2, S7-400 usually 3
+
+@ Lesen
+> Read
+
+@ CPU-Adresse:
+> CPU address:
+
+@ Rack:
+> Rack:
+
+@ Steckplatz:
+> Slot:
+
+@ Liest aus einer S7-300/400 die zentralen Baugruppenträger, die DP-Mastersysteme und PROFINET-IO-Systeme mit dem Zustand jeder Station und ihren Baugruppen (Systemzustandslisten). S7-1200/1500 liefern diese Listen nicht.
+> Reads the central racks, DP master systems and PROFINET IO systems from an S7-300/400, with the status of each station and its modules (system status lists). S7-1200/1500 do not provide these lists.
+
+@ Aufbau
+> Configuration
+
+@ IP-Adresse der eigenen Netzwerkschnittstelle, über die gesucht wird
+> IP address of the own network interface used for the search
+
+@ Suchen
+> Search
+
+@ Eigene Schnittstelle:
+> Own interface:
+
+@ Wartezeit:
+> Wait time:
+
+@ Sucht alle PROFINET-Geräte im eigenen Netzsegment (DCP) – auch solche, deren IP-Adresse nicht ins eigene Netz passt. Windows braucht dafür Npcap, Linux Administratorrechte.
+> Searches all PROFINET devices in the own network segment (DCP) – also those whose IP address does not fit the own network. Windows needs Npcap for this, Linux administrator rights.
+
+@ Doppelklick: Adresse für „Hardware (CPU)“ übernehmen
+> Double-click: take over the address for “Hardware (CPU)”
+
+@ Hardware (CPU)
+> Hardware (CPU)
+
+@ PROFINET-Teilnehmer (DCP)
+> PROFINET devices (DCP)
+
+@ Als Text kopieren
+> Copy as text
+
+@ Bitte die IP-Adresse der CPU angeben.
+> Please enter the IP address of the CPU.
+
+@ Suche PROFINET-Geräte …
+> Searching PROFINET devices …
+
+@ Baugruppe
+> Module
+
+@ Steckplatz {0}: {1}
+> Slot {0}: {1}
+
+@ {0} gestört
+> {0} faulty
+
+@ {0} Stationen, alle OK
+> {0} stations, all OK
+
+@ {0} von {1} Stationen gestört/ausgefallen
+> {0} of {1} stations faulty/failed
+
+@ Station {0}
+> Station {0}
+
+@ {0} Station(en) gestört oder ausgefallen.
+> {0} station(s) faulty or failed.
+
+@ Alles in Ordnung.
+> All OK.
+
+@ {0} PROFINET-Gerät(e) gefunden.
+> {0} PROFINET device(s) found.
+
+@ Textdatei (*.txt)
+> Text file (*.txt)
+
 # ---------------- plc_iocheck.py
 
 @ Digitaleingang
@@ -2986,9 +3167,6 @@
 
 @ Analogausgang
 > Analog output
-
-@ OK
-> OK
 
 @ Fehler
 > Fault
@@ -3501,6 +3679,9 @@
 
 @ Nur die Signale lesen, die Suchfeld, Auswahllisten und Spaltenfilter gerade anzeigen (weniger Last für Steuerung und Netz); ändert sich der Filter, wird neu gestartet
 > Read only the signals currently shown by search field, selection lists and column filters (less load for controller and network); reading restarts when the filter changes
+
+@ Hardware-Aufbau der S7-300/400 (Baugruppen, Stationen am PROFIBUS/PROFINET mit Zustand) und PROFINET-Teilnehmer im Netz
+> Hardware configuration of the S7-300/400 (modules, stations on PROFIBUS/PROFINET with status) and PROFINET devices in the network
 
 @ Was hat sich bewegt?
 > What has moved?
@@ -4139,9 +4320,6 @@
 @ WLAN an
 > WLAN on
 
-@ Suchen
-> Search
-
 @ IP-Einstellung
 > IP settings
 
@@ -4174,9 +4352,6 @@
 
 @ Steuerung wählen (antippen = nächste)
 > Choose controller (tap = next)
-
-@ Lesen
-> Read
 
 @ UTC
 > UTC
@@ -4356,9 +4531,6 @@
 
 @ Serien-Nr. {0}
 > Serial no. {0}
-
-@ Station {0}
-> Station {0}
 
 @ Steckplatz {0}
 > Slot {0}
@@ -4896,9 +5068,6 @@
 
 @ [{0}] Variable {1}: {2}
 > [{0}] Variable {1}: {2}
-
-@ deaktiviert
-> disabled
 
 @ keine Variablen zugeordnet
 > no variables assigned
@@ -5632,9 +5801,6 @@
 
 @ TwinCAT 2/3 über ADS (AMS/TCP), symbolisch oder Indexgruppe/-offset; Route erforderlich
 > TwinCAT 2/3 via ADS (AMS/TCP), symbolic or index group/offset; route required
-
-@ IP-Adresse
-> IP address
 
 @ TwinCAT auf diesem Rechner: 127.0.0.1 (keine Route nötig, eigene AMS-Net-ID leer lassen)
 > TwinCAT on this computer: 127.0.0.1 (no route needed, leave own AMS Net ID empty)
