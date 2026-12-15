@@ -900,20 +900,31 @@ def s_iocheck_outputs():
     job("", result=QMessageBox.StandardButton.Yes)
     w.write_analog(ao, 40)
     wait(1500)
+    from PySide6.QtCore import QPoint, QRect
+    from PySide6.QtWidgets import QAbstractItemView
     sm = w.view.selectionModel()
     sm.clear()
-    idx = None
+    rows = []
     for s in outs:
         idx = w.proxy.mapFromSource(w.model.index(w.model.signals.index(s), 0))
         sm.select(idx, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
-    w.view.scrollTo(idx)
+        rows.append(idx)
+    rows.sort(key=lambda i: i.row())
+    above = w.proxy.index(max(0, rows[0].row() - 2), 0)       # zwei Zeilen Luft über den Ausgängen
+    w.view.scrollTo(above, QAbstractItemView.ScrollHint.PositionAtTop)
     wait(500)
     menu = w.table_menu()
-    pt = w.view.visualRect(idx).center()
+    # Menü rechts neben Wert- und Adressspalte, damit die Kennzeichnung ✋ sichtbar bleibt
+    cell = w.view.visualRect(rows[1].siblingAtColumn(d.COL["symbol"]))
+    pt = cell.center()
     at = w.view.viewport().mapTo(w, pt)
     menu.popup(w.view.viewport().mapToGlobal(pt))
     wait(600)
-    save("iocheck_ausgaenge", compose(w, menu, (at.x(), at.y()), margin=160))
+    pm = compose(w, menu, (at.x(), at.y()))
+    x0 = w.view.mapTo(w, QPoint(0, 0)).x()
+    y0 = max(0, w.view.viewport().mapTo(w, w.view.visualRect(above).topLeft()).y() - 4)
+    save("iocheck_ausgaenge", pm.copy(QRect(x0, y0, min(pm.width() - x0, at.x() + menu.width() + 24 - x0),
+                                            min(pm.height() - y0, at.y() - y0 + menu.height() + 24))))
     menu.hide()
     job("iocheck_override", over=lambda: w, margin=80)
     w.make_override_source()
@@ -974,7 +985,7 @@ def s_control_table():
     srv.register_area(SrvArea.PA, 0, pa)
     srv.start(tcp_port=port)
     orig = Client.connect
-    Client.connect = lambda self, ip, rack, slot, tcp_port=102: orig(self, ip, rack, slot, port)
+    Client.connect = lambda self, ip, rack, slot, tcp_port=102: orig(self, "127.0.0.1", rack, slot, port)
     try:
         conn = plc_common.default_connection()
         conn["csv_ordner"] = CTX["folder"]
@@ -983,7 +994,7 @@ def s_control_table():
         plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=[plc])
         de = CTX.get("lang") != "en"
         w = st.ControlTable(None, cfg, [plc], conn)
-        w.resize(1150, 420)
+        w.resize(1150, 360)
         w.show()
         w.add_row({"adresse": "MW4", "typ": "INT", "messbereich": "0..100 bar", "steuerwert": "25 bar",
                    "steuern": True, "kommentar": "Sollwert Druck" if de else "Pressure setpoint"})
@@ -997,7 +1008,11 @@ def s_control_table():
                    "kommentar": "Stellventil SV1" if de else "Control valve SV1"})
         w.btn_watch.setChecked(True)
         w.btn_enable.setChecked(True)
-        wait(2500)
+        for _ in range(60):                             # bis die Werte da sind
+            wait(100)
+            if "bar" in w.table.item(0, st.C_VALUE).text():
+                break
+        wait(800)
         save("steuertabelle", w)
         w.btn_watch.setChecked(False)
         w.btn_enable.setChecked(False)
