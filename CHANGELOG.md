@@ -14,6 +14,8 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+## [3.28.0] – 2026-12-15
+
 ### Neu
 
 - Dialog **Hardware und Busteilnehmer** (Konfigurationsprogramm: *Hardware …* bei den Steuerungen, IO-Check:
@@ -1099,7 +1101,8 @@ Das Skript setzt `APP_VERSION`, macht aus dem Abschnitt *Unveröffentlicht* dies
 Version (mit Datum) und legt einen neuen, leeren Abschnitt *Unveröffentlicht* an. Die Workflows brechen ab, wenn der
 Tag nicht zu `APP_VERSION` passt; der Text des Release kommt aus dem Abschnitt der Version in dieser Datei.
 
-[Unveröffentlicht]: ../../compare/v3.27.0...HEAD
+[Unveröffentlicht]: ../../compare/v3.28.0...HEAD
+[3.28.0]: ../../releases/tag/v3.28.0
 [3.27.0]: ../../releases/tag/v3.27.0
 [3.26.0]: ../../releases/tag/v3.26.0
 [3.25.2]: ../../releases/tag/v3.25.2
