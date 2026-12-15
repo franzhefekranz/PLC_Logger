@@ -442,7 +442,8 @@ def test_control_table(qt_log, tmp_path, monkeypatch):
             if not w.pending:
                 break
             wait(50)
-        assert struct.unpack_from(">h", mk, 4)[0] == 6912 and db5[1] == 0b100 and db5[4:8] == bytes(4)
+        # Bit: der Server bis python-snap7 3.7 schreibt Bits als ganzes Byte (#1029) – dann 1 statt 0b100
+        assert struct.unpack_from(">h", mk, 4)[0] == 6912 and db5[1] in (0b100, 1) and db5[4:8] == bytes(4)
         from plc_events import event_log_path
         log = open(event_log_path(conn), encoding="utf-8-sig").read()
         assert "Steuertabelle: S7 MW4 (INT) := 25 bar (SPS-Wert 6912)" in log

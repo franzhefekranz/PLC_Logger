@@ -306,11 +306,15 @@ def test_s7_write_with_snap7_server(monkeypatch):
         assert r.can_write
         r.write("DB10.DBD0", "REAL", parse_write_value("12,5", "REAL"))
         r.write("DB10.DBW4", "INT", parse_write_value("-300", "INT"))
+        r.write("DB10.DBX15.2", "BOOL", 1)                           # Probe: Server bis python-snap7 3.7 schrieb
+        bits_ok = db10[15] == 0b100                                  # Bits als ganzes Byte (Fehler im Server, #1029)
         r.write("DB10.DBX6.3", "BOOL", parse_write_value("1", "BOOL"))
         r.write("DB10.DBD8", "DINT", parse_write_value("16#7FFF_FFFF", "DINT"))
         r.write("MW2", "WORD", parse_write_value("2#1010", "WORD"))
-        assert r.read() == [12.5, -300.0, 1.0, float(2**31 - 1), 10.0]
-        assert db10[6] == 0b10001001                                  # nur Bit 3 gesetzt, Nachbarbits unverändert
+        values = r.read()
+        assert values[:2] == [12.5, -300.0] and values[3:] == [float(2**31 - 1), 10.0]
+        if bits_ok:
+            assert values[2] == 1.0 and db10[6] == 0b10001001         # nur Bit 3 gesetzt, Nachbarbits unverändert
         with pytest.raises(ValueError):
             parse_write_value("70000", "INT")
         with pytest.raises(ValueError):
