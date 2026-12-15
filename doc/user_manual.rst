@@ -495,6 +495,20 @@ devices** for the selected S7 controller:
   package), on **Linux** administrator rights or the capability ``CAP_NET_RAW``; if
   missing, the dialog names the reason.
 
+.. figure:: images/en/hardware.png
+   :alt: Hardware and bus devices
+   :width: 85%
+   :align: center
+
+   Hardware of an S7-300: racks, PROFINET IO system with a faulty, failed and deactivated station, DP master system.
+
+.. figure:: images/en/hardware_dcp.png
+   :alt: PROFINET devices (DCP)
+   :width: 85%
+   :align: center
+
+   PROFINET devices in the network segment (DCP).
+
 **Copy as text** and **Save …** output configuration and device list as text (e.g. for
 the commissioning report).
 
@@ -4493,6 +4507,20 @@ valves, positioners) – only with the ``s7`` driver (snap7).
 * An output that has been set shows ✋ in the value column, the tooltip shows the value
   written. Every write is recorded with the tester in the **event log**.
 
+.. figure:: images/en/iocheck_ausgaenge.png
+   :alt: Setting outputs
+   :width: 85%
+   :align: center
+
+   Right-click on selected outputs; outputs that have been set are marked with ✋.
+
+.. figure:: images/en/iocheck_ausgang_rueckfrage.png
+   :alt: Confirmation before writing
+   :width: 60%
+   :align: center
+
+   Confirmation before writing with addresses, values and method.
+
 A **running PLC program** rewrites the process image of the outputs in every cycle – an
 output written directly then only holds until the next cycle. Therefore the method is
 chosen under **Outputs …** (saved with the test project):
@@ -4513,6 +4541,13 @@ Step 7**), DB number (default 100) and FC number (Step 7). The DB contains ``…
 Compile the source, add the call at the end of OB1 and download both. In TIA Portal the DB
 must **not be optimized** and must have the number from the dialog (*Properties ›
 General*); also *permit PUT/GET communication*.
+
+.. figure:: images/en/iocheck_override.png
+   :alt: Generate override block
+   :width: 60%
+   :align: center
+
+   Generate override block: controller, source format, DB and FC number.
 
 The layout of the DB (order of the outputs, DB number) is saved with the test project when
 the block is generated; the IO check writes exactly there. If new outputs are added to the
@@ -4774,6 +4809,13 @@ button **Control table …** with the controllers. So far, controllers with the 
 *Monitor value*, *Modify value* and the tick *Modify*. **+ Row** and **Remove row** (Del)
 change the list; several tables can be created (**+ Table**, choice at the top left). The
 tables are saved in the configuration file when closing (section ``steuertabellen``).
+
+.. figure:: images/en/steuertabelle.png
+   :alt: Control table
+   :width: 95%
+   :align: center
+
+   Control table: monitoring (with measuring range in the process value), writing enabled.
 
 **Measuring range (analog values):** with e.g. ``0..100 bar`` monitor and modify value
 are given in the **process value**: ``25 bar`` writes the PLC value 6912 (nominal range

@@ -3016,55 +3016,9 @@ def test_extra_charts_parse_and_roundtrip(tmp_path):
 
 
 def _hw_fake_client():
-    """Ersatz für snap7.client.Client mit Systemzustandslisten einer S7-300: Rack 0 (PS, CPU, DI, DO gestört),
-    PROFINET-IO-System 100 mit Stationen 1 (OK), 2 (ausgefallen), 3 (deaktiviert), DP-Mastersystem 1 mit Station 5."""
-    import struct
-
-    def rec(adr1, adr2, log, st=0, at=0, io=0x02, ident=0):
-        return struct.pack(">8H", adr1, adr2, log, st, at, 0, ident << 8 | io, 0x0011)
-
-    def lst(*recs):
-        return struct.pack(">HH", 16, len(recs)) + b"".join(recs)
-
-    def bits(index, stations, collect=True):
-        b = bytearray(256)
-        for n in list(stations) + ([0] if collect and stations else []):
-            b[n // 8] |= 1 << (n % 8)
-        return struct.pack(">HHH", 258, 1, index) + bytes(b)
-    import plc_hwinfo as h
-    szl = {
-        (0x0D91, 0): lst(rec(0, 0x01FF, 0, io=0), rec(0, 0x0200, 0x7FFF, st=0x00C0), rec(0, 0x0400, 0, ident=0xB4),
-                         rec(0, 0x0500, 4, io=0x03, ident=0xB5)),
-        (0x0094, 100): bits(100, [1, 2, 3]), (0x0294, 100): bits(100, [1]), (0x0194, 100): bits(100, [3]),
-        (0x0694, 100): bits(100, []), (0x0794, 100): bits(100, []),
-        (0x0D91, h.pn_index(100, 1)): lst(rec(0x8001, 1, 256, 0x8101, 0x8101, ident=0xB4),
-                                          rec(0x8001, 2, 260, 0x8101, 0x8102, ident=0xB5)),
-        (0x0D91, h.pn_index(100, 2)): lst(rec(0x8002, 1, 270, io=0x04, ident=0xB4)),
-        (0x0094, 1): bits(1, [5]), (0x0294, 1): bits(1, [5]), (0x0694, 1): bits(1, [5]),
-        (0x0D91, h.dp_index(1, 5)): lst(rec(0x0105, 0x0400, 512, ident=0xB4)),
-    }
-
-    class Order:
-        OrderCode, V1, V2, V3 = b"6ES7 315-2EH14-0AB0", 3, 2, 8
-
-    class Info:
-        ModuleTypeName, ASName, SerialNumber, ModuleName = b"CPU 315-2 PN/DP", b"Anlage", b"S C-123", b"CPU"
-
-    class Client:
-        calls = []
-
-        def read_szl(self, szl_id, index=0):
-            self.calls.append((szl_id, index))
-            if (szl_id, index) not in szl:
-                raise RuntimeError("Read SZL failed (0x05)")
-            return szl[(szl_id, index)]
-
-        def get_cpu_info(self):
-            return Info()
-
-        def get_order_code(self):
-            return Order()
-    return Client()
+    """Ersatz für snap7.client.Client mit Systemzustandslisten einer S7-300 (siehe plc_hwinfo.demo_client)."""
+    import plc_hwinfo
+    return plc_hwinfo.demo_client()
 
 
 def test_hwinfo_read_and_parse():

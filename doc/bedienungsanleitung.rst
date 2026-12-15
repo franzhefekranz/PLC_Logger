@@ -501,6 +501,20 @@ Busteilnehmer** für die markierte S7-Steuerung:
   nicht im Installationspaket enthalten), unter **Linux** Administratorrechte bzw. die
   Fähigkeit ``CAP_NET_RAW``; fehlt beides, nennt der Dialog den Grund.
 
+.. figure:: images/hardware.png
+   :alt: Hardware und Busteilnehmer
+   :width: 85%
+   :align: center
+
+   Hardware einer S7-300: Baugruppenträger, PROFINET-IO-System mit gestörter, ausgefallener und deaktivierter Station, DP-Mastersystem.
+
+.. figure:: images/hardware_dcp.png
+   :alt: PROFINET-Teilnehmer (DCP)
+   :width: 85%
+   :align: center
+
+   PROFINET-Teilnehmer im Netzsegment (DCP).
+
 **Als Text kopieren** und **Speichern …** geben Aufbau und Teilnehmerliste als Text aus
 (z. B. für das Inbetriebnahmeprotokoll).
 
@@ -4615,6 +4629,20 @@ Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Akto
 * Ein gesetzter Ausgang zeigt in der Wertspalte ✋, der Tooltip den geschriebenen Wert.
   Jeder Schreibvorgang steht mit Prüfer im **Ereignisprotokoll**.
 
+.. figure:: images/iocheck_ausgaenge.png
+   :alt: Ausgänge setzen
+   :width: 85%
+   :align: center
+
+   Rechtsklick auf markierte Ausgänge; gesetzte Ausgänge sind mit ✋ gekennzeichnet.
+
+.. figure:: images/iocheck_ausgang_rueckfrage.png
+   :alt: Rückfrage vor dem Schreiben
+   :width: 60%
+   :align: center
+
+   Rückfrage vor dem Schreiben mit Adressen, Werten und Weg.
+
 Ein **laufendes SPS-Programm** schreibt das Prozessabbild der Ausgänge in jedem Zyklus neu –
 ein direkt geschriebener Ausgang hält dann nur bis zum nächsten Zyklus. Unter **Ausgänge …**
 wird deshalb der Weg gewählt (wird im Prüfstand gespeichert):
@@ -4635,6 +4663,13 @@ Baustein je Ausgang ``IF …_EN THEN Ausgang := …_VAL``. Die Mnemonik (``A``/`
 nach der IO-Liste. Quelle übersetzen, den Aufruf am Ende von OB1 ergänzen und beides laden.
 Im TIA Portal muss der DB **nicht optimiert** sein und die Nummer aus dem Dialog haben
 (*Eigenschaften › Allgemein*), außerdem *PUT/GET-Kommunikation zulassen*.
+
+.. figure:: images/iocheck_override.png
+   :alt: Override-Baustein erzeugen
+   :width: 60%
+   :align: center
+
+   Override-Baustein erzeugen: Steuerung, Quellformat, DB- und FC-Nummer.
 
 Der Aufbau des DB (Reihenfolge der Ausgänge, DB-Nummer) wird beim Erzeugen im Prüfstand
 gespeichert; der IO-Check schreibt genau dorthin. Kommen neue Ausgänge in die IO-Liste,
@@ -4900,6 +4935,13 @@ den Steuerungen. Schreiben können bisher Steuerungen mit dem Treiber ``s7``
 **Zeile entfernen** (Entf) ändern die Liste; mehrere Tabellen lassen sich anlegen
 (**+ Tabelle**, Auswahl oben links). Die Tabellen werden beim Schließen in der
 Konfigurationsdatei gespeichert (Abschnitt ``steuertabellen``).
+
+.. figure:: images/steuertabelle.png
+   :alt: Steuertabelle
+   :width: 95%
+   :align: center
+
+   Steuertabelle: beobachten (mit Messbereich in der Prozessgröße), Schreiben freigegeben.
 
 **Messbereich (Analogwerte):** Mit z. B. ``0..100 bar`` werden Beobachtungs- und
 Steuerwert in der **Prozessgröße** angegeben: ``25 bar`` schreibt den SPS-Wert 6912

@@ -874,6 +874,140 @@ def s_iocheck():
     render_pdf(pdf, "iocheck_protokoll")
 
 
+@shot("iocheck_ausgaenge")
+def s_iocheck_outputs():
+    """IO-Check: Ausgänge setzen – Rückfrage, Kontextmenü mit gesetzten Ausgängen (✋), Override-Baustein erzeugen."""
+    from PySide6.QtCore import QItemSelectionModel
+    from PySide6.QtWidgets import QMessageBox
+    import plc_iocheck_dialog as d
+    w = CTX.get("io")
+    if w is None:                                       # nur dieses Bild (--only): IO-Check selbst öffnen
+        w = d.IoCheckWindow(config_path=CTX["cfg"], demo=True)
+        CTX["io"] = w
+        w.resize(1600, 880)
+        w.show()
+        FILES.append(io_list(CTX["folder"]))
+        w.import_list()
+    if not w.readers:
+        w.start_reading()
+        wait(2000)
+    sigs = w.all_signals
+    outs = [s for s in sigs if s.kind == "DO"][:3]
+    ao = next(s for s in sigs if s.kind == "AO")
+    w.chk_write.setChecked(True)
+    job("iocheck_ausgang_rueckfrage", over=lambda: w, margin=60, result=QMessageBox.StandardButton.Yes)
+    w.write_outputs(outs[:2], 1)
+    job("", result=QMessageBox.StandardButton.Yes)
+    w.write_analog(ao, 40)
+    wait(1500)
+    sm = w.view.selectionModel()
+    sm.clear()
+    idx = None
+    for s in outs:
+        idx = w.proxy.mapFromSource(w.model.index(w.model.signals.index(s), 0))
+        sm.select(idx, QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
+    w.view.scrollTo(idx)
+    wait(500)
+    menu = w.table_menu()
+    pt = w.view.visualRect(idx).center()
+    at = w.view.viewport().mapTo(w, pt)
+    menu.popup(w.view.viewport().mapToGlobal(pt))
+    wait(600)
+    save("iocheck_ausgaenge", compose(w, menu, (at.x(), at.y()), margin=160))
+    menu.hide()
+    job("iocheck_override", over=lambda: w, margin=80)
+    w.make_override_source()
+    w.chk_write.setChecked(False)                       # Kennzeichnung ✋ wieder weg (direkt: nur Anzeige)
+    sm.clear()
+
+
+@shot("hardware")
+def s_hardware():
+    """Dialog „Hardware und Busteilnehmer“ mit einer nachgebildeten S7-300 und PROFINET-Teilnehmern (DCP)."""
+    import plc_hwinfo
+    import plc_hwinfo_dialog
+    devs = [plc_hwinfo.DcpDevice("cpu315", "192.168.0.1", "00:1b:1b:00:00:01", family="S7-300"),
+            plc_hwinfo.DcpDevice("et200sp-links", "192.168.0.11", "00:1b:1b:00:00:02", family="ET200SP"),
+            plc_hwinfo.DcpDevice("et200sp-rechts", "192.168.0.12", "00:1b:1b:00:00:03", family="ET200SP"),
+            plc_hwinfo.DcpDevice("hmi-tp700", "192.168.0.20", "00:1b:1b:00:00:04", family="SIMATIC HMI")]
+    dlg = plc_hwinfo_dialog.HwInfoDialog(
+        None, "192.168.0.1", 0, 2, reader=lambda ip, r, s, p, c: plc_hwinfo.read_hw(plc_hwinfo.demo_client(), p, c),
+        dcp=lambda ip, t: devs)
+    dlg.show()
+    dlg.read_or_stop()
+    for _ in range(100):
+        if dlg.hw is not None:
+            break
+        wait(50)
+    dlg.tree.expandAll()
+    wait(500)
+    save("hardware", dlg)
+    dlg.tabs.setCurrentIndex(1)
+    dlg.scan_dcp()
+    wait(1500)
+    save("hardware_dcp", dlg)
+    dlg.close()
+
+
+@shot("steuertabelle")
+def s_control_table():
+    """Steuertabelle gegen einen snap7-Server (Python): beobachten mit Messbereich, Schreiben freigegeben."""
+    import socket
+    import struct
+    from snap7.client import Client
+    from snap7.server import Server
+    from snap7.type import SrvArea
+    import plc_common
+    import plc_steuertabelle as st
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    mk, db5, pa = bytearray(32), bytearray(32), bytearray(300)
+    struct.pack_into(">h", mk, 4, 13824)                 # 50 bar
+    struct.pack_into(">h", mk, 10, 120)
+    struct.pack_into(">f", db5, 4, 21.5)
+    db5[1] = 0b100
+    struct.pack_into(">h", pa, 272, 11059)               # 40 %
+    srv = Server()
+    srv.register_area(SrvArea.MK, 0, mk)
+    srv.register_area(SrvArea.DB, 5, db5)
+    srv.register_area(SrvArea.PA, 0, pa)
+    srv.start(tcp_port=port)
+    orig = Client.connect
+    Client.connect = lambda self, ip, rack, slot, tcp_port=102: orig(self, ip, rack, slot, port)
+    try:
+        conn = plc_common.default_connection()
+        conn["csv_ordner"] = CTX["folder"]
+        plc = plc_common.Plc(name="Kessel", driver="s7", params={"ip": "192.168.0.1", "rack": 0, "slot": 2})
+        cfg = os.path.join(CTX["folder"], "steuertabelle.json")
+        plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=[plc])
+        de = CTX.get("lang") != "en"
+        w = st.ControlTable(None, cfg, [plc], conn)
+        w.resize(1150, 420)
+        w.show()
+        w.add_row({"adresse": "MW4", "typ": "INT", "messbereich": "0..100 bar", "steuerwert": "25 bar",
+                   "steuern": True, "kommentar": "Sollwert Druck" if de else "Pressure setpoint"})
+        w.add_row({"adresse": "MW10", "typ": "INT", "steuerwert": "150",
+                   "kommentar": "Wartezeit Pumpe [s]" if de else "Pump delay [s]"})
+        w.add_row({"adresse": "DB5.DBX1.2", "typ": "BOOL", "steuerwert": "0", "steuern": True,
+                   "kommentar": "Handbetrieb" if de else "Manual mode"})
+        w.add_row({"adresse": "DB5.DBD4", "typ": "REAL", "steuerwert": "22,0" if de else "22.0",
+                   "kommentar": "Sollwert Temperatur" if de else "Temperature setpoint"})
+        w.add_row({"adresse": "AW272", "typ": "INT", "messbereich": "0..100 %",
+                   "kommentar": "Stellventil SV1" if de else "Control valve SV1"})
+        w.btn_watch.setChecked(True)
+        w.btn_enable.setChecked(True)
+        wait(2500)
+        save("steuertabelle", w)
+        w.btn_watch.setChecked(False)
+        w.btn_enable.setChecked(False)
+        wait(300)
+        w.close()
+    finally:
+        Client.connect = orig
+        srv.stop()
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Dialoge des Loggers aus der Konfiguration (Benachrichtigungen, OPC UA) und Startbild
 # ---------------------------------------------------------------------------------------------------------------------
