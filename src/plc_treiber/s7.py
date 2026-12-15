@@ -296,10 +296,44 @@ class S7Reader(Reader, RingSupport):
                 pass
             self.client = None
 
+    can_write = True
+
+    def write(self, address, dtype, value):
+        """Wert schreiben: BOOL als einzelnes Bit (Bit-Zugriff, die übrigen Bits des Bytes bleiben unberührt), sonst
+        die Bytes des Typs (Big Endian). Merker, Datenbausteine, Ein- und Ausgänge (Prozessabbild)."""
+        if self.client is None:
+            raise ConnectionError(tr("Nicht verbunden"))
+        if not hasattr(self, "areas"):
+            self.areas = _areas()
+        area, db, byte, bit, _letter = parse(address)
+        dtype = (dtype or "").upper()
+        if dtype not in S7_TYPES:
+            raise ValueError(tr("Typ {0} wird nicht unterstützt").format(dtype))
+        try:
+            if dtype == "BOOL":
+                try:
+                    from snap7.type import WordLen
+                except ImportError:
+                    raise RuntimeError(tr("Bits schreiben braucht python-snap7 ab Version 3.")) from None
+                self.client.write_area(self.areas[area], db, byte * 8 + bit, bytearray([1 if value else 0]),
+                                       WordLen.Bit)
+            else:
+                v = float(value) if dtype in ("REAL", "LREAL") else int(value)
+                self.client.write_area(self.areas[area], db, byte, bytearray(struct.pack(S7_TYPES[dtype][1], v)))
+        except (ValueError, RuntimeError, struct.error) as e:
+            if isinstance(e, struct.error):
+                raise ValueError(str(e)) from None
+            raise
+        except Exception as e:
+            self._failed(e, address)               # Verbindung weg -> ConnectionError
+            self.errors.pop(address, None)
+            raise RuntimeError(tr("Schreiben von {0} fehlgeschlagen: {1}").format(address, e)) from None
+
 
 class S7Driver(Driver):
     """Treiber „s7“ (siehe Modulbeschreibung)."""
     id = "s7"
+    can_write = True
     name = tr("Siemens S7 (PUT/GET, snap7)")
     description = tr("S7-300/400/1200/1500 über S7-Kommunikation; absolute Adressen, nicht optimierte Bausteine")
     params = [

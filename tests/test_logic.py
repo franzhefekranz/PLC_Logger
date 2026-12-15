@@ -3176,3 +3176,16 @@ def test_hwinfo_places_and_monitor():
     mon.stop()
     assert mon.results[0] is hw and 1 not in mon.targets and 1 not in mon.results
     assert ("300", False) in calls and ("300", True) in calls and calls.count(("1500", False)) == 1
+
+
+def test_scaling_for_writing():
+    """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
+    import plc_iocheck as io
+    assert io.parse_scaling("0..100 bar") == (0.0, 100.0, "bar", 0.0, 27648.0)
+    assert io.parse_scaling("4-20 mA = 0..16384") == (4.0, 20.0, "mA", 0.0, 16384.0)
+    assert io.parse_scaling("") is None and io.parse_scaling("viel") is None
+    assert io.unscale_range(42.5, 0, 27648, 0, 100) == 11750
+    s = io.IoSignal("AW256", kind="AO", dtype="INT", eng_min=-50, eng_max=150, unit="°C")
+    assert io.unscale(s, 50) == 13824 and io.scale(s, io.unscale(s, 50)) == pytest.approx(50)
+    with pytest.raises(ValueError):
+        io.unscale_range(1, 0, 27648, 5, 5)

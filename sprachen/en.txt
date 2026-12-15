@@ -635,6 +635,9 @@
 @ Hardware …
 > Hardware …
 
+@ Steuertabelle …
+> Control table …
+
 @ Erreichbare Steuerungen im Netzwerk suchen und als Steuerung übernehmen
 > Search the network for reachable controllers and add them as controllers
 
@@ -2629,6 +2632,9 @@
 @ Inbetriebnahme: Signalliste prüfen, Ein-/Ausgänge als Matrix, Vertauschungen erkennen
 > Commissioning: check the signal list, inputs/outputs as a matrix, detect swapped signals
 
+@ Variablen beobachten und Werte (Merker, Datenbausteine, Ausgänge) in die Steuerung schreiben
+> Monitor variables and write values (memory, data blocks, outputs) to the controller
+
 @ XY-Diagramm …
 > XY chart …
 
@@ -3287,6 +3293,9 @@
 
 @ binär
 > binary
+
+@ Messbereich ohne Spanne
+> Measuring range without span
 
 @ Überlauf bzw. Drahtbruch (32767)
 > Overflow or wire break (32767)
@@ -5325,6 +5334,110 @@
 @ Wird geladen …
 > Loading …
 
+# ---------------- plc_steuertabelle.py
+
+@ Messbereich
+> Measuring range
+
+@ Beobachtungswert
+> Monitor value
+
+@ Steuerwert
+> Modify value
+
+@ Steuern
+> Modify
+
+@ Verbindung unterbrochen: {0}
+> Connection interrupted: {0}
+
+@ Steuertabelle
+> Control table
+
+@ Steuertabelle wählen
+> Choose control table
+
+@ + Tabelle
+> + Table
+
+@ Tabelle löschen
+> Delete table
+
+@ + Zeile
+> + Row
+
+@ Zeile entfernen
+> Remove row
+
+@ Beobachten
+> Monitor
+
+@ Alle Zeilen zyklisch lesen (eigene Verbindung je Steuerung)
+> Read all rows cyclically (own connection per controller)
+
+@ Schreiben freigeben
+> Enable writing
+
+@ Erst nach der Freigabe lassen sich Werte in die Steuerung schreiben
+> Values can only be written to the controller after enabling
+
+@ Steuerwerte schreiben
+> Write modify values
+
+@ Angehakte Zeilen mit Steuerwert in die Steuerung schreiben (mit Rückfrage)
+> Write ticked rows with a modify value to the controller (with confirmation)
+
+@ Ausgänge und Eingänge im Prozessabbild überschreibt das SPS-Programm im nächsten Zyklus, wenn es sie selbst beschreibt (Steuern, nicht Forcen).
+> Outputs and inputs in the process image are overwritten by the PLC program in the next cycle if it writes them itself (modify, not force).
+
+@ Steuertabelle 1
+> Control table 1
+
+@ Name der neuen Tabelle:
+> Name of the new table:
+
+@ Steuertabelle {0}
+> Control table {0}
+
+@ Tabelle „{0}“ löschen?
+> Delete table “{0}”?
+
+@ Prozessgröße statt Rohwert: z. B. „0..100 bar“ (SPS-Wert 0…27648) oder „0..100 bar = 0..16384“; leer = Rohwert
+> Process value instead of raw value: e.g. “0..100 bar” (PLC value 0…27648) or “0..100 bar = 0..16384”; empty = raw value
+
+@ Messbereich „{0}“ nicht verständlich (z. B. 0..100 bar)
+> Measuring range “{0}” not understood (e.g. 0..100 bar)
+
+@ „{0}“ ist keine Zahl.
+> “{0}” is not a number.
+
+@ SPS-Wert
+> PLC value
+
+@ Treiber {0} kann (noch) nicht schreiben
+> Driver {0} cannot write (yet)
+
+@ Keine angehakte Zeile mit Steuerwert.
+> No ticked row with a modify value.
+
+@ Diese Werte in die Steuerung schreiben?
+> Write these values to the controller?
+
+@ Schreibe {0} Wert(e) …
+> Writing {0} value(s) …
+
+@ {0}: {1} nicht geschrieben – {2}
+> {0}: {1} not written – {2}
+
+@ {0}: {1} := {2} geschrieben
+> {0}: {1} := {2} written
+
+@ Steuertabelle: {0} {1} ({2}) := {3} (vorher {4})
+> Control table: {0} {1} ({2}) := {3} (before {4})
+
+@ (Ereignisprotokoll: {0})
+> (event log: {0})
+
 # ---------------- plc_trigger_dialog.py
 
 @ Bedingung
@@ -5919,6 +6032,24 @@
 > Count:
 
 # ---------------- plc_treiber/base.py
+
+@ Der Treiber kann nicht schreiben.
+> The driver cannot write.
+
+@ Kein Steuerwert eingetragen.
+> No modify value entered.
+
+@ BOOL: 0 oder 1 (bzw. TRUE/FALSE) eintragen.
+> BOOL: enter 0 or 1 (or TRUE/FALSE).
+
+@ „{0}“ liegt außerhalb des Wertebereichs von {1}.
+> “{0}” is outside the value range of {1}.
+
+@ „{0}“ ist keine ganze Zahl (auch 16#FF oder 2#1010).
+> “{0}” is not an integer (also 16#FF or 2#1010).
+
+@ {0}: Wert {1} liegt außerhalb von {2} … {3}.
+> {0}: value {1} is outside {2} … {3}.
 
 @ IP-Adresse fehlt
 > IP address missing
@@ -6982,6 +7113,15 @@
 
 @ Die installierte python-snap7-Version unterstützt keine Bausteinliste.
 > The installed python-snap7 version does not support block lists.
+
+@ Nicht verbunden
+> Not connected
+
+@ Bits schreiben braucht python-snap7 ab Version 3.
+> Writing bits needs python-snap7 version 3 or later.
+
+@ Schreiben von {0} fehlgeschlagen: {1}
+> Writing {0} failed: {1}
 
 @ Siemens S7 (PUT/GET, snap7)
 > Siemens S7 (PUT/GET, snap7)

@@ -635,6 +635,9 @@
 @ Hardware …
 > 
 
+@ Steuertabelle …
+> 
+
 @ Erreichbare Steuerungen im Netzwerk suchen und als Steuerung übernehmen
 > 
 
@@ -2629,6 +2632,9 @@
 @ Inbetriebnahme: Signalliste prüfen, Ein-/Ausgänge als Matrix, Vertauschungen erkennen
 > 
 
+@ Variablen beobachten und Werte (Merker, Datenbausteine, Ausgänge) in die Steuerung schreiben
+> 
+
 @ XY-Diagramm …
 > 
 
@@ -3286,6 +3292,9 @@
 > 
 
 @ binär
+> 
+
+@ Messbereich ohne Spanne
 > 
 
 @ Überlauf bzw. Drahtbruch (32767)
@@ -5325,6 +5334,110 @@
 @ Wird geladen …
 > 
 
+# ---------------- plc_steuertabelle.py
+
+@ Messbereich
+> 
+
+@ Beobachtungswert
+> 
+
+@ Steuerwert
+> 
+
+@ Steuern
+> 
+
+@ Verbindung unterbrochen: {0}
+> 
+
+@ Steuertabelle
+> 
+
+@ Steuertabelle wählen
+> 
+
+@ + Tabelle
+> 
+
+@ Tabelle löschen
+> 
+
+@ + Zeile
+> 
+
+@ Zeile entfernen
+> 
+
+@ Beobachten
+> 
+
+@ Alle Zeilen zyklisch lesen (eigene Verbindung je Steuerung)
+> 
+
+@ Schreiben freigeben
+> 
+
+@ Erst nach der Freigabe lassen sich Werte in die Steuerung schreiben
+> 
+
+@ Steuerwerte schreiben
+> 
+
+@ Angehakte Zeilen mit Steuerwert in die Steuerung schreiben (mit Rückfrage)
+> 
+
+@ Ausgänge und Eingänge im Prozessabbild überschreibt das SPS-Programm im nächsten Zyklus, wenn es sie selbst beschreibt (Steuern, nicht Forcen).
+> 
+
+@ Steuertabelle 1
+> 
+
+@ Name der neuen Tabelle:
+> 
+
+@ Steuertabelle {0}
+> 
+
+@ Tabelle „{0}“ löschen?
+> 
+
+@ Prozessgröße statt Rohwert: z. B. „0..100 bar“ (SPS-Wert 0…27648) oder „0..100 bar = 0..16384“; leer = Rohwert
+> 
+
+@ Messbereich „{0}“ nicht verständlich (z. B. 0..100 bar)
+> 
+
+@ „{0}“ ist keine Zahl.
+> 
+
+@ SPS-Wert
+> 
+
+@ Treiber {0} kann (noch) nicht schreiben
+> 
+
+@ Keine angehakte Zeile mit Steuerwert.
+> 
+
+@ Diese Werte in die Steuerung schreiben?
+> 
+
+@ Schreibe {0} Wert(e) …
+> 
+
+@ {0}: {1} nicht geschrieben – {2}
+> 
+
+@ {0}: {1} := {2} geschrieben
+> 
+
+@ Steuertabelle: {0} {1} ({2}) := {3} (vorher {4})
+> 
+
+@ (Ereignisprotokoll: {0})
+> 
+
 # ---------------- plc_trigger_dialog.py
 
 @ Bedingung
@@ -5919,6 +6032,24 @@
 > 
 
 # ---------------- plc_treiber/base.py
+
+@ Der Treiber kann nicht schreiben.
+> 
+
+@ Kein Steuerwert eingetragen.
+> 
+
+@ BOOL: 0 oder 1 (bzw. TRUE/FALSE) eintragen.
+> 
+
+@ „{0}“ liegt außerhalb des Wertebereichs von {1}.
+> 
+
+@ „{0}“ ist keine ganze Zahl (auch 16#FF oder 2#1010).
+> 
+
+@ {0}: Wert {1} liegt außerhalb von {2} … {3}.
+> 
 
 @ IP-Adresse fehlt
 > 
@@ -6981,6 +7112,15 @@
 > 
 
 @ Die installierte python-snap7-Version unterstützt keine Bausteinliste.
+> 
+
+@ Nicht verbunden
+> 
+
+@ Bits schreiben braucht python-snap7 ab Version 3.
+> 
+
+@ Schreiben von {0} fehlgeschlagen: {1}
 > 
 
 @ Siemens S7 (PUT/GET, snap7)

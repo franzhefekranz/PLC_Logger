@@ -273,3 +273,48 @@ def test_hwinfo_with_snap7_server():
             c.disconnect()
         finally:
             srv.stop()
+
+
+def test_s7_write_with_snap7_server(monkeypatch):
+    """Schreiben (Steuertabelle): REAL, INT, DINT, einzelnes Bit (Nachbarbits bleiben) und Merker; Wertebereich und
+    Eingabeformate über parse_write_value."""
+    pytest.importorskip("snap7")
+    try:
+        from snap7.server import Server
+        from snap7.type import SrvArea
+    except Exception:
+        pytest.skip("python-snap7 ohne Python-Server (Version < 3)")
+    from snap7.client import Client
+    from plc_treiber import get_driver
+    from plc_treiber.base import parse_write_value
+    port = _free_port()
+    db10, mk = bytearray(16), bytearray(16)
+    db10[6] = 0b10000001
+    srv = Server()
+    srv.register_area(SrvArea.DB, 10, db10)
+    srv.register_area(SrvArea.MK, 0, mk)
+    srv.start(tcp_port=port)
+    orig = Client.connect
+    monkeypatch.setattr(Client, "connect", lambda self, ip, rack, slot, tcp_port=102: orig(self, ip, rack, slot, port))
+    try:
+        drv = get_driver("s7")
+        plc = Plc(name="S7", driver="s7", params={"ip": "127.0.0.1", "rack": 0, "slot": 1})
+        vs = [Variable("T", "DB10.DBD0", "REAL"), Variable("I", "DB10.DBW4", "INT"),
+              Variable("B", "DB10.DBX6.3", "BOOL"), Variable("D", "DB10.DBD8", "DINT"), Variable("M", "MW2", "WORD")]
+        r = drv.create_reader(plc, vs)
+        r.connect()
+        assert r.can_write
+        r.write("DB10.DBD0", "REAL", parse_write_value("12,5", "REAL"))
+        r.write("DB10.DBW4", "INT", parse_write_value("-300", "INT"))
+        r.write("DB10.DBX6.3", "BOOL", parse_write_value("1", "BOOL"))
+        r.write("DB10.DBD8", "DINT", parse_write_value("16#7FFF_FFFF", "DINT"))
+        r.write("MW2", "WORD", parse_write_value("2#1010", "WORD"))
+        assert r.read() == [12.5, -300.0, 1.0, float(2**31 - 1), 10.0]
+        assert db10[6] == 0b10001001                                  # nur Bit 3 gesetzt, Nachbarbits unverändert
+        with pytest.raises(ValueError):
+            parse_write_value("70000", "INT")
+        with pytest.raises(ValueError):
+            parse_write_value("ja", "BOOL")
+        r.close()
+    finally:
+        srv.stop()

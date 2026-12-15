@@ -537,7 +537,7 @@ _INDEX_LIST_KEYS = {"nicht_aufzeichnen", "nicht_anzeigen"}                    # 
 # Blöcke anderer Programmteile in der Konfigurationsdatei (Prüfstand des IO-Checks, Fensteranordnung und Demo-Schalter
 # des Loggers): Die Konfiguration selbst liest und schreibt sie nicht, bewahrt sie aber beim Speichern (aus der Datei auf
 # der Platte, siehe write_config_store); geschrieben werden sie mit write_config_block.
-CONFIG_BLOCKS = ("iocheck", "fenster")
+CONFIG_BLOCKS = ("iocheck", "fenster", "steuertabellen")
 _JSON_KEYS = {"treiberdaten", "web_benutzer", "web_rechte", "benachrichtigung", "opcua_server", "mqtt"}                  # Text mit JSON-Inhalt -> verschachteltes Objekt
 
 

@@ -1914,6 +1914,11 @@ class MainWindow(QMainWindow):
         a_io.setToolTip(tr("Inbetriebnahme: Signalliste prüfen, Ein-/Ausgänge als Matrix, Vertauschungen erkennen"))
         a_io.triggered.connect(lambda _=False: self.open_iocheck())
         a_io.setEnabled(self.client is None)          # Client: keine eigenen Steuerungen
+        a_st = self.menu_pid.addAction(tr("Steuertabelle …"))
+        a_st.setToolTip(tr("Variablen beobachten und Werte (Merker, Datenbausteine, Ausgänge) in die Steuerung "
+                           "schreiben"))
+        a_st.triggered.connect(lambda _=False: self.open_control_table())
+        a_st.setEnabled(self.client is None)
         self.menu_pid.addSeparator()
         a_xy = self.menu_pid.addAction(tr("XY-Diagramm …"))
         a_xy.setToolTip(tr("Variablen über einer anderen Variable darstellen (z. B. Druck über Hub)"))
@@ -2143,6 +2148,11 @@ class MainWindow(QMainWindow):
             return
         self.statusBar().showMessage(tr("Bericht erstellt: {0}").format(path), 10000)
         open_url(QUrl.fromLocalFile(path))
+
+    def open_control_table(self):
+        """Steuertabelle (eigenes Fenster, eigene Verbindungen zu den Steuerungen der Konfiguration)."""
+        from plc_steuertabelle import open_control_table
+        open_control_table(self, self.config_path, self.plcs, self.conn)
 
     def open_iocheck(self):
         """IO-Check (eigenes Fenster, liest selbst aus den Steuerungen der Konfiguration)."""

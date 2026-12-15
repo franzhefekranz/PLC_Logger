@@ -4832,6 +4832,48 @@ Aus Scan-Bereichen erscheinen nur bearbeitete Signale. Das Protokoll entsteht oh
 Zusatzprogramm (wie die PDF-Berichte); Zeichen außerhalb des westeuropäischen
 Zeichensatzes erscheinen als „?“.
 
+.. _steuertabelle:
+
+Steuertabelle (Werte schreiben)
+======================================================================
+
+Die **Steuertabelle** beobachtet beliebige Adressen und schreibt Werte in die
+Steuerung – Merker, Datenbausteine, Ein- und Ausgänge –, ähnlich der
+Beobachtungs- und Steuertabelle im TIA Portal. Aufruf: Logger › **Analyse ›
+Steuertabelle …** oder im Konfigurationsprogramm der Knopf **Steuertabelle …** bei
+den Steuerungen. Schreiben können bisher Steuerungen mit dem Treiber ``s7``
+(S7-300/400/1200/1500 mit PUT/GET); beobachten lässt sich mit jedem Treiber.
+
+**Zeilen:** *Steuerung*, *Adresse* (z. B. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``,
+``A4.0``, ``AW256``), *Typ* (wird aus ``MW``/``DBD`` … vorgeschlagen), *Messbereich*,
+*Kommentar*, *Beobachtungswert*, *Steuerwert* und der Haken *Steuern*. **+ Zeile** und
+**Zeile entfernen** (Entf) ändern die Liste; mehrere Tabellen lassen sich anlegen
+(**+ Tabelle**, Auswahl oben links). Die Tabellen werden beim Schließen in der
+Konfigurationsdatei gespeichert (Abschnitt ``steuertabellen``).
+
+**Messbereich (Analogwerte):** Mit z. B. ``0..100 bar`` werden Beobachtungs- und
+Steuerwert in der **Prozessgröße** angegeben: ``25 bar`` schreibt den SPS-Wert 6912
+(Nennbereich 0…27648 der S7-Analogbaugruppen). Ein anderer Rohbereich wird mit ``=``
+angehängt: ``4..20 mA = 0..16384``. Der Beobachtungswert zeigt dann ``50 bar (13824)``.
+
+**Beobachten** liest alle Zeilen zyklisch (alle 0,5 s, eine eigene Verbindung je
+Steuerung).
+
+**Schreiben:** Erst **Schreiben freigeben** (der Knopf wird rot, die Tabelle rot
+umrandet) aktiviert **Steuerwerte schreiben**. Geschrieben werden alle angehakten Zeilen
+mit Steuerwert, nach einer Rückfrage mit der Liste *Adresse: bisher → neu* (Vorgabe:
+*Nein*). Ganzzahlen auch als ``16#FF`` oder ``2#1010``, Kommazahlen mit Punkt oder
+Komma, BOOL als ``0``/``1``; Werte außerhalb des Bereichs des Typs werden abgewiesen.
+Einzelne Bits werden als Bit geschrieben – die übrigen Bits des Bytes bleiben
+unberührt. Jeder Schreibvorgang steht im **Ereignisprotokoll** (Benutzer, Steuerung,
+Adresse, Typ, neuer und bisheriger Wert).
+
+**Laufendes SPS-Programm:** Geschrieben wird ins Prozessabbild bzw. in Merker und
+Datenbausteine. Beschreibt das Programm dieselbe Adresse selbst (z. B. ``= A4.0``),
+überschreibt es den Wert im nächsten Zyklus – wie beim Steuern im TIA Portal; Forcen ist
+das nicht. Werte, die das Programm nur liest (Sollwerte, Parameter, Freigaben), wirken
+dagegen auch im laufenden Betrieb.
+
 .. _sprache:
 
 Sprache umschalten und übersetzen

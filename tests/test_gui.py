@@ -385,6 +385,82 @@ def test_iocheck_hardware_watch(qt_log):
     _close(w)
 
 
+def test_control_table(qt_log, tmp_path, monkeypatch):
+    """Steuertabelle gegen den snap7-Server: beobachten, Prozessgröße mit Messbereich, Schreiben nur nach Freigabe
+    und Rückfrage, Eintrag im Ereignisprotokoll, Tabellen in der Konfigurationsdatei."""
+    import socket
+    import struct
+    pytest.importorskip("snap7")
+    try:
+        from snap7.server import Server
+        from snap7.type import SrvArea
+    except Exception:
+        pytest.skip("python-snap7 ohne Python-Server (Version < 3)")
+    from snap7.client import Client
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QMessageBox
+    import plc_common
+    import plc_steuertabelle as st
+    with socket.socket() as so:
+        so.bind(("127.0.0.1", 0))
+        port = so.getsockname()[1]
+    mk, db5 = bytearray(16), bytearray(16)
+    struct.pack_into(">h", mk, 4, 13824)                                   # 50 % von 27648
+    srv = Server()
+    srv.register_area(SrvArea.MK, 0, mk)
+    srv.register_area(SrvArea.DB, 5, db5)
+    srv.start(tcp_port=port)
+    orig = Client.connect
+    monkeypatch.setattr(Client, "connect", lambda self, ip, rack, slot, tcp_port=102: orig(self, ip, rack, slot, port))
+    answers = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: answers.append(self.text()) or QMessageBox.StandardButton.Yes)
+    conn = plc_common.default_connection()
+    conn["csv_ordner"] = str(tmp_path)
+    plc = plc_common.Plc(name="S7", driver="s7", params={"ip": "127.0.0.1", "rack": 0, "slot": 2})
+    cfg = str(tmp_path / "k.json")
+    plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=[plc])
+    w = st.ControlTable(None, cfg, [plc], conn)
+    try:
+        w.show()
+        r0 = w.add_row({"adresse": "MW4", "typ": "INT", "messbereich": "0..100 bar", "steuerwert": "25 bar",
+                        "steuern": True})
+        r1 = w.add_row({"adresse": "DB5.DBX1.2", "typ": "BOOL", "steuerwert": "1", "steuern": True})
+        w.add_row({"adresse": "DB5.DBD4", "typ": "REAL", "steuerwert": "3,5"})          # nicht angehakt
+        w.btn_watch.setChecked(True)
+        for _ in range(100):
+            if "50 bar" in w.table.item(r0, st.C_VALUE).text():
+                break
+            wait(50)
+        assert w.table.item(r0, st.C_VALUE).text() == "50 bar  (13824)"
+        assert not w.btn_write.isEnabled()
+        w.write_values()                                                     # ohne Freigabe: nichts
+        assert not answers
+        w.btn_enable.setChecked(True)
+        w.write_values()
+        assert "MW4 (INT): 50 bar  (13824) → 25 bar (SPS-Wert 6912)" in answers[0]
+        for _ in range(100):
+            if not w.pending:
+                break
+            wait(50)
+        assert struct.unpack_from(">h", mk, 4)[0] == 6912 and db5[1] == 0b100 and db5[4:8] == bytes(4)
+        from plc_events import event_log_path
+        log = open(event_log_path(conn), encoding="utf-8-sig").read()
+        assert "Steuertabelle: S7 MW4 (INT) := 25 bar (SPS-Wert 6912)" in log
+        w.table.item(r1, st.C_SET).setText("ja")                                # ungültig: Warnung, nichts geschrieben
+        warned = []
+        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+        w.write_values()
+        assert warned and "BOOL" in warned[0]
+        w.btn_watch.setChecked(False)
+        w.close()
+        saved = plc_common.config_blocks(cfg)["steuertabellen"][0]["zeilen"]
+        assert [z["adresse"] for z in saved] == ["MW4", "DB5.DBX1.2", "DB5.DBD4"]
+        assert saved[0]["messbereich"] == "0..100 bar" and saved[0]["steuern"] is True
+        assert w.table.item(r0, st.C_ON).checkState() == Qt.CheckState.Checked
+    finally:
+        srv.stop()
+
+
 def test_netpanel_touch(qapp, demo_config):
     """Netzwerk-Panel: Übersicht mit IP und Webserver-QR, feste Adresse per Zifferntastatur, WLAN verbinden."""
     import plc_netpanel

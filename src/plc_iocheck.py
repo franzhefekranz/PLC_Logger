@@ -795,6 +795,35 @@ def scale(sig: IoSignal, raw: float) -> float:
     return sig.eng_min + (raw - sig.raw_min) * (sig.eng_max - sig.eng_min) / span
 
 
+def unscale_range(eng: float, raw_min: float, raw_max: float, eng_min: float, eng_max: float) -> int:
+    """Wert in technischer Einheit -> ganzzahliger Rohwert der SPS (Umkehrung der linearen Skalierung; z. B. 42,5 bar
+    bei 0…100 bar und 0…27648 -> 11750). ValueError bei leerem Messbereich."""
+    if eng_max == eng_min:
+        raise ValueError(tr("Messbereich ohne Spanne"))
+    return int(round(raw_min + (eng - eng_min) * (raw_max - raw_min) / (eng_max - eng_min)))
+
+
+def unscale(sig: IoSignal, eng: float) -> int:
+    """Wert in technischer Einheit -> Rohwert für einen Analogausgang (siehe ``unscale_range``)."""
+    return unscale_range(eng, sig.raw_min, sig.raw_max, sig.eng_min, sig.eng_max)
+
+
+def parse_scaling(text):
+    """Messbereich einer Steuertabellen-Zeile: '0..100 bar' (Rohwert 0…27648) oder '0..100 bar = 0..16384' ->
+    (eng_min, eng_max, Einheit, raw_min, raw_max) oder None (leer/ungültig)."""
+    t = str(text or "").strip()
+    if not t:
+        return None
+    eng_part, _sep, raw_part = t.partition("=")
+    eng = parse_range(eng_part.strip())
+    if eng is None:
+        return None
+    raw = parse_range(raw_part.strip()) if raw_part.strip() else (0.0, float(S7_RAW_MAX), "")
+    if raw is None:
+        return None
+    return eng[0], eng[1], eng[2], raw[0], raw[1]
+
+
 def point_target(sig: IoSignal, pct: float) -> float:
     """Sollwert eines Prüfpunkts (0/50/100 %) in der technischen Einheit."""
     return sig.eng_min + (sig.eng_max - sig.eng_min) * pct / 100.0

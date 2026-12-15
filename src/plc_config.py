@@ -200,7 +200,8 @@ class ConfigWindow(QMainWindow):
         self.plc_table.itemChanged.connect(self.on_plc_item_changed)
         plc_btns = QHBoxLayout()
         for text, fn in [(tr("+ Steuerung"), self.add_plc), (tr("Steuerung entfernen"), self.remove_plc),
-                         (tr("Netzwerk durchsuchen …"), self.scan_network), (tr("Hardware …"), self.show_hardware)]:
+                         (tr("Netzwerk durchsuchen …"), self.scan_network), (tr("Hardware …"), self.show_hardware),
+                         (tr("Steuertabelle …"), self.open_control_table)]:
             bt = QPushButton(text); bt.clicked.connect(fn); plc_btns.addWidget(bt)
         plc_btns.itemAt(2).widget().setToolTip(tr("Erreichbare Steuerungen im Netzwerk suchen und als Steuerung übernehmen"))
         plc_btns.itemAt(3).widget().setToolTip(tr("Hardware-Aufbau der markierten S7-300/400 (Baugruppen, Stationen am "
@@ -883,6 +884,13 @@ class ConfigWindow(QMainWindow):
         drv = self.plc_table.cellWidget(r, P_DRV).currentData() if r >= 0 else "s7"
         self.add_plc_row(Plc(name=f"SPS {n + 1}", driver=drv))
         self.refresh_plc_combos()
+
+    def open_control_table(self):
+        """Steuertabelle mit den Steuerungen der Konfiguration (Tabellen werden in der Konfigurationsdatei gespeichert;
+        noch nicht gespeicherte Konfiguration: Tabellen nur für diese Sitzung)."""
+        from plc_steuertabelle import open_control_table
+        open_control_table(self, self.path if self.path and os.path.isfile(self.path) else "", self.collect_plcs(),
+                           self.collect_conn())
 
     def show_hardware(self):
         """Hardware und Busteilnehmer (plc_hwinfo_dialog) für die markierte Steuerung (S7: IP, Rack, Steckplatz)."""

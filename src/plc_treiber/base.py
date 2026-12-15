@@ -133,6 +133,60 @@ class Reader:
         """Verbindung schließen (darf mehrfach und ohne Verbindung aufgerufen werden)."""
         pass
 
+    # Schreiben (Steuertabelle, IO-Check „Ausgänge setzen“): nur Treiber mit can_write = True
+    can_write = False
+
+    def write(self, address, dtype, value):
+        """Einen Wert in die verbundene Steuerung schreiben (``value``: Zahl bzw. 0/1, siehe ``parse_write_value``).
+        Fehler als Ausnahme mit verständlichem Text."""
+        raise NotImplementedError(tr("Der Treiber kann nicht schreiben."))
+
+
+INT_RANGES = {"BYTE": (0, 255), "USINT": (0, 255), "CHAR": (0, 255), "SINT": (-128, 127),
+              "WORD": (0, 65535), "UINT": (0, 65535), "INT": (-32768, 32767),
+              "DWORD": (0, 2**32 - 1), "UDINT": (0, 2**32 - 1), "DINT": (-2**31, 2**31 - 1), "TIME": (-2**31, 2**31 - 1),
+              "LWORD": (0, 2**64 - 1), "ULINT": (0, 2**64 - 1), "LINT": (-2**63, 2**63 - 1)}
+
+
+def parse_write_value(text, dtype):
+    """Eingegebenen Steuerwert prüfen und umwandeln -> int/float (BOOL: 0/1). Ganzzahlen auch als 16#FF, 0xFF, 2#1010;
+    Kommazahlen mit Punkt oder Komma. ValueError mit verständlichem Text bei falscher Eingabe oder außerhalb des
+    Wertebereichs des Typs."""
+    t = str(text).strip()
+    dtype = (dtype or "").upper()
+    if not t:
+        raise ValueError(tr("Kein Steuerwert eingetragen."))
+    if dtype == "BOOL":
+        low = t.lower()
+        if low in ("1", "true", "wahr", "ein", "an", "on"):
+            return 1
+        if low in ("0", "false", "falsch", "aus", "off"):
+            return 0
+        raise ValueError(tr("BOOL: 0 oder 1 (bzw. TRUE/FALSE) eintragen."))
+    if dtype in ("REAL", "LREAL"):
+        try:
+            v = float(t.replace(",", "."))
+        except ValueError:
+            raise ValueError(tr("„{0}“ ist keine Zahl.").format(t)) from None
+        if math.isnan(v) or (dtype == "REAL" and abs(v) > 3.4028234663852886e38):
+            raise ValueError(tr("„{0}“ liegt außerhalb des Wertebereichs von {1}.").format(t, dtype))
+        return v
+    low = t.lower().replace("_", "")
+    try:
+        if low.startswith(("16#", "2#", "8#")):
+            base, digits = low.split("#", 1)
+            v = int(digits, int(base))
+        elif low.startswith(("0x", "-0x")):
+            v = int(low, 16)
+        else:
+            v = int(low)
+    except ValueError:
+        raise ValueError(tr("„{0}“ ist keine ganze Zahl (auch 16#FF oder 2#1010).").format(t)) from None
+    lo, hi = INT_RANGES.get(dtype, (-2**63, 2**64 - 1))
+    if not lo <= v <= hi:
+        raise ValueError(tr("{0}: Wert {1} liegt außerhalb von {2} … {3}.").format(dtype, v, lo, hi))
+    return v
+
 
 def close_quietly(reader):
     """Leser schließen; ein Fehler dabei (z. B. Socket schon weg) verdeckt nie das eigentliche Ergebnis bzw. den
@@ -152,6 +206,7 @@ class Driver:
     types = ["BOOL", "INT", "DINT", "REAL"]
     block_types = None          # Formate für Blöcke (None = wie types)
     default_type = "REAL"
+    can_write = False           # Leser kann Werte schreiben (Steuertabelle, IO-Check „Ausgänge setzen“)
     address_label = "Adresse"   # Spaltenüberschrift für die Adresse (z. B. "Tag-Name")
     address_hint = ""           # Tooltip/Platzhalter für die Adresse einer Variable
     block_hint = ""             # Tooltip für die Startadresse eines Blocks

@@ -23,6 +23,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   Steckplatz und Adresse. Zweiter Reiter: PROFINET-Teilnehmer im Netzsegment per DCP (Gerätename, IP, MAC, Familie;
   Windows braucht Npcap, Linux Administratorrechte). Ausgabe als Text (kopieren, speichern). Neue Module
   `plc_hwinfo`, `plc_hwinfo_dialog`; neue Abhängigkeit `pnio-dcp`.
+- **Steuertabelle** (Logger: *Analyse › Steuertabelle …*, Konfigurationsprogramm: Knopf bei den Steuerungen):
+  Adressen beobachten und Werte schreiben – Merker, Datenbausteine, Ein-/Ausgänge; mehrere Tabellen, gespeichert in
+  der Konfiguration (`steuertabellen`). Messbereich je Zeile (`0..100 bar`): Beobachtungs- und Steuerwert in der
+  Prozessgröße, geschrieben wird der SPS-Wert. Schreiben nur nach Freigabe und Rückfrage, Eintrag im
+  Ereignisprotokoll. Schreiben zunächst für den Treiber `s7` (Bits als Bit-Zugriff); neue Treiber-Schnittstelle
+  `Reader.write`/`Driver.can_write`, `parse_write_value`.
 - IO-Check: **Hardware überwachen** (Werkzeugleiste, Vorgabe an): bei S7-300/400 beim Lesen alle 15 s Zustand von
   Baugruppen und Stationen abfragen; Signale auf ausgefallenen/deaktivierten Stationen oder gestörten Baugruppen zeigen
   ⛔ mit Grund statt des eingefrorenen Werts, der Tooltip nennt den Ort (Station, Steckplatz).
