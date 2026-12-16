@@ -55,10 +55,10 @@ html_title = f"{project} {release} – {doc_title}"
 html_logo = os.path.join(ROOT, "logo.png")
 
 
-# Emoji, für die keine PDF-Schrift ein Zeichen hat: im PDF durch Text ersetzen (HTML/Wiki zeigen sie unverändert)
-PDF_EMOJI = ({"🔔": "bell", "📝": "note symbol"} if language == "en"
-             else {"🔔": "Glocke", "📝": "Notiz-Symbol"})
-PDF_EMOJI.update({"📱 ": "", "📱": "", "⏸ ": "", "⏺ ": ""})
+# Zeichen ohne Glyphe in der PDF-Schrift (DejaVu): im PDF als kleines Bild in die Zeile setzen (doc/images/sym,
+# erzeugt von tools/make_doc_symbols.py; Emoji farbig wie in der Oberfläche). HTML und Wiki zeigen die Zeichen selbst.
+PDF_GLYPHS = {ch: f"sym/u{ord(ch):04x}.png" for ch in "✋⛔📝📱📷🔊🔔🔕🖼⏸⏺⌖⎋⏻＋"}
+PDF_EMOJI = {}                       # Zeichen -> Ersatztext (falls ein Bild nicht passt)
 
 
 def _prepare_pdf(app, doctree):
@@ -75,6 +75,31 @@ def _prepare_pdf(app, doctree):
             new = new.replace(emoji, word)
         if new != str(text):
             text.parent.replace(text, nodes.Text(new))
+    # Zeichen, die die PDF-Schrift nicht hat, die aber die Oberfläche zeigt: als kleines Bild in die Zeile setzen
+    for text in list(doctree.findall(nodes.Text)):
+        raw = str(text)
+        if not any(ch in raw for ch in PDF_GLYPHS) or isinstance(text.parent, (nodes.literal_block, nodes.literal)):
+            continue
+        parts, buf = [], ""
+        for ch in raw:
+            if ch in PDF_GLYPHS:
+                if buf:
+                    parts.append(nodes.Text(buf))
+                    buf = ""
+                uri = "images/" + PDF_GLYPHS[ch]
+                if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), uri)):
+                    buf += ch
+                    continue
+                parts.append(nodes.image(uri=uri, candidates={"*": uri}, alt=ch, height="8.5pt"))
+            else:
+                buf += ch
+        if buf:
+            parts.append(nodes.Text(buf))
+        parent = text.parent
+        i = parent.index(text)
+        parent.remove(text)
+        for k, node in enumerate(parts):
+            parent.insert(i + k, node)
 
 
 def setup(app):

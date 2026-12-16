@@ -3234,3 +3234,21 @@ def test_scaling_for_writing():
     assert io.unscale(s, 50) == 13824 and io.scale(s, io.unscale(s, 50)) == pytest.approx(50)
     with pytest.raises(ValueError):
         io.unscale_range(1, 0, 27648, 5, 5)
+
+
+def test_doc_symbols_in_pdf():
+    """Jedes Zeichen der Anleitungen, das die PDF-Schrift (DejaVu Sans) nicht hat, hat ein Ersatzbild (doc/conf.py
+    PDF_GLYPHS, erzeugt mit tools/make_doc_symbols.py) – sonst erscheint im PDF ein Fragezeichen."""
+    import ast
+    from plc_ttf import TrueTypeFont
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cmap = TrueTypeFont(os.path.join(root, "fonts", "DejaVuSansCondensed.ttf")).cmap
+    conf = open(os.path.join(root, "doc", "conf.py"), encoding="utf-8").read()
+    line = next(x for x in conf.splitlines() if x.startswith("PDF_GLYPHS"))
+    glyphs = ast.literal_eval(line.split(' for ch in ', 1)[1].rsplit('}', 1)[0])
+    for name in ("bedienungsanleitung.rst", "user_manual.rst"):
+        text = open(os.path.join(root, "doc", name), encoding="utf-8").read()
+        missing = sorted({c for c in text if ord(c) > 0x2000 and ord(c) not in cmap and c not in glyphs})
+        assert not missing, f"{name}: Zeichen ohne Glyphe und ohne Ersatzbild: {missing}"
+    for c in glyphs:
+        assert os.path.exists(os.path.join(root, "doc", "images", "sym", f"u{ord(c):04x}.png")), c

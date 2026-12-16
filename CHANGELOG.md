@@ -14,6 +14,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- PDF-Anleitung: Symbole ohne Zeichen in der PDF-Schrift (✋ ⛔ 🔔 🔕 🔊 📷 🖼 📱 📝 ⏸ ⏺ ⏻ ⌖ ⎋ ＋) erschienen als „?“
+  bzw. fehlten; sie stehen jetzt als kleine Bilder im Text (Emoji farbig wie in der Oberfläche,
+  `tools/make_doc_symbols.py`). Ein Test meldet künftig neue Zeichen ohne Ersatz.
+
 ### Neu
 
 - IO-Check: Digitalausgänge auch per **Rechtsklick in der Matrix** setzen; gesetzte Ausgänge tragen dort ✋.
