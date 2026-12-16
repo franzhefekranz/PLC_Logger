@@ -285,8 +285,8 @@ IO_EXTRA = [
      ("Filter der Spalte: Text („enthält …“) oder einzelne Werte ankreuzen",
       "Column filter: text (“contains …”) or tick individual values")),
     (("Matrix: Klick / Doppelklick / Rechtsklick", "Matrix: click / double-click / right-click"),
-     ("Signal wählen / OK setzen bzw. zurücknehmen / Status wählen",
-      "Select the signal / set or undo OK / choose the status")),
+     ("Signal wählen / OK setzen bzw. zurücknehmen / Status wählen, Ausgang setzen",
+      "Select the signal / set or undo OK / choose the status, set output")),
 ]
 
 D["EventViewer"] = {
