@@ -4495,7 +4495,8 @@ Setting outputs
 ----------------------------------------------------------------------
 
 Digital and analog outputs can be set from the IO check to test actuators (contactors,
-valves, positioners) – only with the ``s7`` driver (snap7).
+valves, positioners) – with the drivers ``s7`` (snap7) and ``tia`` (S7-1200/1500; written
+via the symbol ``QArea.<symbol>``, without a symbol absolutely).
 
 * **Write outputs** (toolbar, always off when opened) enables writing; when on it is shown
   in red. Writing uses the reading connection, so first **Start reading**.
@@ -4526,7 +4527,8 @@ output written directly then only holds until the next cycle. Therefore the meth
 chosen under **Outputs …** (saved with the test project):
 
 * **Directly into the process image:** for a CPU without a program or with an empty one, or
-  outputs that the program does not write.
+  outputs that the program does not write. Setting outputs also works with a program loaded
+  when the **CPU is in STOP** – the program then does not write the outputs.
 * **Via override DB:** the IO check writes value and enable into a data block; a small
   block, called **at the end of OB1**, overwrites the enabled outputs after the user
   program. **Release override** (right-click) or **Release all overrides** (menu
@@ -4538,9 +4540,11 @@ list: controller, format (**SCL source for TIA Portal**, **SCL** or **STL source
 Step 7**), DB number (default 100) and FC number (Step 7). The DB contains ``…_EN``
 (enable) and ``…_VAL`` (value, comment with address and symbol) per output, the block
 ``IF …_EN THEN output := …_VAL`` per output. The mnemonics (``A``/``Q``) follow the IO list.
-Compile the source, add the call at the end of OB1 and download both. In TIA Portal the DB
-must **not be optimized** and must have the number from the dialog (*Properties ›
-General*); also *permit PUT/GET communication*.
+Compile the source, add the call at the end of OB1 and download both. With the driver
+``s7`` the DB in TIA Portal must **not be optimized** and must have the number from the
+dialog (*Properties › General*); also *permit PUT/GET communication*. With the driver ``tia``
+(and *SCL source for TIA Portal*) the IO check writes symbolically into ``IO_Override_DB`` –
+the DB stays optimized, any number will do, PUT/GET is not needed.
 
 .. figure:: images/en/iocheck_override.png
    :alt: Generate override block
@@ -4801,8 +4805,11 @@ Control table (writing values)
 The **control table** monitors any addresses and writes values to the controller –
 memory, data blocks, inputs and outputs –, similar to the watch and force table in the TIA
 Portal. Call: logger › **Analysis › Control table …** or in the configuration program the
-button **Control table …** with the controllers. So far, controllers with the driver
-``s7`` (S7-300/400/1200/1500 with PUT/GET) can write; monitoring works with every driver.
+button **Control table …** with the controllers. Controllers with the driver ``s7``
+(S7-300/400/1200/1500 with PUT/GET) and ``tia`` (S7-1200/1500 via S7CommPlus: symbolic names
+such as ``Anlage_DB.Sollwert`` or ``QArea.Lamp``, also in optimized blocks, or absolute
+addresses such as ``MW10``, ``A4.0``, ``DB5.DBW2`` – data blocks then not optimized) can
+write; monitoring works with every driver.
 
 **Rows:** *Controller*, *Address* (e.g. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``, ``A4.0``,
 ``AW256``), *Type* (suggested from ``MW``/``DBD`` …), *Measuring range*, *Comment*,

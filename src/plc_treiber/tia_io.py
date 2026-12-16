@@ -416,6 +416,94 @@ class TagReader(RingSupport):
             out += bytes(self.client.db_read(ring.db, ring.byte + HEADER_BYTES + (slot + k) * rs, m * rs))
         return bytes(out)
 
+    # ------------------------------------------------------------------ Schreiben (Steuertabelle, IO-Check)
+    def write(self, address, dtype, value):
+        """Wert schreiben. Symbolischer Name (``Anlage_DB.Sollwert``, ``QArea.Lampe``, auch in optimierten
+        Bausteinen): Kodierung nach dem Typ der Variable in der Steuerung. Absolute Adresse (``A4.0``, ``QW256``,
+        ``MW10``, ``DB100.DBW4`` – Datenbausteine nur nicht optimiert): Bytes des angegebenen Typs; ein Bit wird per
+        Lesen-Ändern-Schreiben seines Bytes gesetzt."""
+        if self.client is None:
+            raise ConnectionError(tr("Nicht verbunden"))
+        from plc_treiber import s7
+        try:
+            parts = s7.parse(address)
+        except ValueError:
+            parts = None
+        try:
+            if parts:
+                self._write_absolute(parts, (dtype or "").upper(), value)
+            else:
+                self._write_symbolic(address.strip(), (dtype or "").upper(), value)
+        except (ValueError, TypeError, KeyError) as e:
+            raise ValueError(tr("Schreiben von {0} fehlgeschlagen: {1}").format(address, e)) from None
+        except Exception as e:
+            if _is_connection_error(e):
+                raise ConnectionError(str(e)) from None
+            raise RuntimeError(tr("Schreiben von {0} fehlgeschlagen: {1}").format(address, e)) from None
+
+    def _tag(self, name):
+        """Kennung einer Variable: aus den gelesenen Variablen, sonst aus dem Katalog (fehlt sie, einmal neu lesen)."""
+        for i, v in enumerate(self.vars):
+            if v.tag == name and self.tags[i] is not None:
+                return self.tags[i]
+        try:
+            return self._catalog().resolve(name)
+        except KeyError:
+            if self.catalog_refreshed:
+                raise
+        return self._catalog(refresh=True).resolve(name)
+
+    def _write_symbolic(self, name, dtype, value):
+        """Symbolisch schreiben (SetMultiVariables über die LID-Kette der Variable)."""
+        tag = self._tag(name)
+        if dtype == "BOOL" or "BOOL" in str(getattr(tag, "softdatatype", "")).upper():
+            py = bool(value)
+        elif dtype in ("REAL", "LREAL") or "REAL" in str(getattr(tag, "softdatatype", "")).upper():
+            py = float(value)
+        else:
+            py = int(value)
+        data = tag.encode_value(py)
+        try:
+            from s7commplus.catalog import _write_type      # Datentyp auf dem Draht (CHAR/STRING abweichend)
+            wire = _write_type(tag)
+        except ImportError:
+            wire = tag.datatype
+        if wire is None:
+            raise ValueError(tr("Typ der Variable kann nicht geschrieben werden"))
+        self.client.write_symbolic(tag.access_area, list(tag.lids), data, 0, datatype=wire)
+
+    def _write_absolute(self, parts, dtype, value):
+        """Absolut schreiben: Ein-/Ausgänge und Merker über den Bereich, Datenbausteine über db_write."""
+        from s7commplus.protocol import DataType, Ids
+        from plc_treiber.s7 import S7_TYPES
+        area, db, byte, bit, _letter = parts
+        if dtype not in S7_TYPES:
+            raise ValueError(tr("Typ {0} wird nicht unterstützt").format(dtype))
+        rid = {"PE": Ids.NATIVE_THE_I_AREA_RID, "PA": Ids.NATIVE_THE_Q_AREA_RID,
+               "MK": Ids.NATIVE_THE_M_AREA_RID}.get(area)
+
+        def read(n):
+            return bytes(self.client.db_read(db, byte, n) if area == "DB" else self.client.read_area(rid, byte, n))
+
+        def put(data, wire):
+            if area == "DB":
+                self.client.db_write(db, byte, data, wire)
+            else:
+                self.client.write_area(rid, byte, data, datatype=wire)
+        if dtype == "BOOL":
+            old = read(1)[0]
+            new = (old | (1 << bit)) if value else (old & ~(1 << bit) & 0xFF)
+            put(bytes([new]), DataType.BYTE)
+            return
+        v = float(value) if dtype in ("REAL", "LREAL") else int(value)
+        try:
+            data = struct.pack(S7_TYPES[dtype][1], v)
+        except struct.error as e:
+            raise ValueError(str(e)) from None
+        wire = getattr(DataType, dtype, None) or {1: DataType.BYTE, 2: DataType.WORD, 4: DataType.DWORD,
+                                                   8: DataType.LWORD}[len(data)]
+        put(data, wire)
+
     def _read_items(self, indices):
         """Eine GetMultiVariables-Anfrage für die Variablen mit diesen Indizes -> Rohwerte (None = Fehler)."""
         items = [(self.tags[i].access_area, list(self.tags[i].lids), 0) for i in indices]

@@ -21,6 +21,7 @@ from plc_treiber.tia_common import BLOCK_TYPES, ROLES, TLS_MODES, TYPES, check_t
 class TiaDriver(Driver):
     """Treiber „tia“ (siehe Modulbeschreibung); gelesen wird mit s7commplus (tia_io.TagReader)."""
     id = "tia"
+    can_write = True                     # Steuertabelle, IO-Check: symbolisch oder absolut (siehe TagReader.write)
     name = tr("Siemens S7-1200/1500 (S7CommPlus, symbolisch)")
     description = tr("Symbolischer Zugriff wie TIA Portal, auch optimierte Bausteine; ohne PUT/GET")
     params = [

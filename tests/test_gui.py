@@ -533,7 +533,7 @@ def test_iocheck_set_outputs(qt_log, tmp_path, monkeypatch):
         text = open(src, encoding="utf-8").read()
         assert "%A4.0 := \"IO_Override_DB\".Q4_0_VAL;" in text and "Motor" in text
         assert w._out_way() == "override" and w._options()["ausgaenge"]["aufbau"]["S7"] == {
-            "db": 100, "adressen": ["A4.0", "AW256"]}
+            "db": 100, "adressen": ["A4.0", "AW256"], "name": "IO_Override_DB"}
         w.write_analog(ao, 50)
         assert "über Override-DB" in answers[-1]
         settle()

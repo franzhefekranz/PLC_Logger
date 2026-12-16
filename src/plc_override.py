@@ -150,19 +150,23 @@ def _clean(text: str) -> str:
     return " ".join(str(text or "").replace("*)", "").replace("(*", "").replace("'", "").split())[:120]
 
 
-def source(entries, fmt="tia_scl", db=100, fc=100, de=True, name="IO_Override", stamp=None) -> str:
-    """Quelltext von Override-DB und -Baustein. ``fmt``: tia_scl, s7_scl, s7_awl; ``de``: deutsche Mnemonik."""
+def source(entries, fmt="tia_scl", db=100, fc=100, de=True, name="IO_Override", stamp=None, symbolic=False) -> str:
+    """Quelltext von Override-DB und -Baustein. ``fmt``: tia_scl, s7_scl, s7_awl; ``de``: deutsche Mnemonik;
+    ``symbolic`` (nur TIA): der IO-Check schreibt über den Treiber tia symbolisch, der DB darf optimiert sein."""
     stamp = stamp or datetime.now().strftime("%Y-%m-%d %H:%M")
     if fmt not in FORMATS:
         raise ValueError(fmt)
     head = [f"Override der Ausgaenge fuer den IO-Check (PLC Datenlogger, erzeugt {stamp})",
             f"DB{db}: je Ausgang Freigabe _EN und Wert _VAL; Baustein am ENDE von OB1 aufrufen (nach dem Anwenderprogramm).",
             "Nur zur Inbetriebnahme! Nach Aenderungen der IO-Liste neu erzeugen und laden."]
-    if fmt == "tia_scl":
+    if fmt == "tia_scl" and symbolic:
+        head.append(f"TIA Portal: Zugriff symbolisch ueber den Treiber tia ({name}_DB), DB darf optimiert sein.")
+    elif fmt == "tia_scl":
         head.append(f"TIA Portal: DB nicht optimiert, Nummer {db} (Eigenschaften > Allgemein), PUT/GET erlauben.")
     lines = [f"// {h}" for h in head] + [""]
     if fmt == "tia_scl":
-        lines += [f'DATA_BLOCK "{name}_DB"', "{ S7_Optimized_Access := 'FALSE' }", "VERSION : 0.1", "NON_RETAIN",
+        opt = "TRUE" if symbolic else "FALSE"
+        lines += [f'DATA_BLOCK "{name}_DB"', "{ S7_Optimized_Access := '%s' }" % opt, "VERSION : 0.1", "NON_RETAIN",
                   "   STRUCT"]
     elif fmt == "s7_scl":
         lines += [f"DATA_BLOCK DB{db}", "   STRUCT"]
@@ -229,20 +233,30 @@ def value_type(sig, entry: Entry) -> str:
     return t if TYPE_SIZE.get(t) == WIDTH_SIZE[entry.width] else WIDTH_TYPE[entry.width]
 
 
-def direct_steps(sig, value):
-    """Schreibschritte für das direkte Setzen eines Ausgangs (Prozessabbild): [(Adresse, Typ, Wert)]."""
-    return [(io.driver_address(sig.address, "s7"), "BOOL" if sig.binary else sig.dtype, value)]
+def direct_steps(sig, value, driver_id="s7"):
+    """Schreibschritte für das direkte Setzen eines Ausgangs (Prozessabbild): [(Adresse, Typ, Wert)]. Treiber tia:
+    symbolisch über QArea.<Symbol>, ohne Symbol absolut."""
+    return [(io.driver_address(sig.address, driver_id, sig.symbol), "BOOL" if sig.binary else sig.dtype, value)]
 
 
-def override_steps(sig, value, entries, db):
-    """Schreibschritte über den Override-DB: erst der Wert, dann die Freigabe. None, wenn der Ausgang nicht im DB ist."""
+def _addresses(e, db, dbname):
+    """(Adresse Freigabe, Adresse Wert): symbolisch im DB ``dbname`` (Treiber tia) oder absolut im DB ``db``."""
+    if dbname:
+        return f"{dbname}.{e.name}_EN", f"{dbname}.{e.name}_VAL"
+    return e.en_address(db), e.val_address(db)
+
+
+def override_steps(sig, value, entries, db, dbname=""):
+    """Schreibschritte über den Override-DB: erst der Wert, dann die Freigabe. None, wenn der Ausgang nicht im DB ist.
+    ``dbname``: symbolischer Name des DB (Treiber tia), sonst absolute Adressen im DB ``db``."""
     e = find(entries, sig.address)
     if e is None:
         return None
-    return [(e.val_address(db), value_type(sig, e), value), (e.en_address(db), "BOOL", 1)]
+    en, val = _addresses(e, db, dbname)
+    return [(val, value_type(sig, e), value), (en, "BOOL", 1)]
 
 
-def release_steps(sig, entries, db):
+def release_steps(sig, entries, db, dbname=""):
     """Schreibschritt zum Aufheben des Overrides (Freigabe 0) oder None."""
     e = find(entries, sig.address)
-    return None if e is None else [(e.en_address(db), "BOOL", 0)]
+    return None if e is None else [(_addresses(e, db, dbname)[0], "BOOL", 0)]

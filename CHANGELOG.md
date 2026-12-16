@@ -14,6 +14,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Treiber `tia` (S7-1200/1500, S7CommPlus) kann **schreiben**: Steuertabelle und IO-Check *Ausgänge setzen* mit
+  symbolischen Namen (auch in optimierten Bausteinen) oder absoluten Adressen (Bits per Lesen-Ändern-Schreiben). Der
+  Override-DB aus der *SCL-Quelle für TIA Portal* wird mit `tia` symbolisch beschrieben und darf optimiert bleiben.
+
 ### Build
 
 - AppImage mit Update-Information (`gh-releases-zsync`, neueste Version auf GitHub): AppImageUpdate, Gear Lever u. a.

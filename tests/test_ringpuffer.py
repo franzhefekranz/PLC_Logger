@@ -515,3 +515,78 @@ def test_ring_loss_notes_are_aggregated():
     r.read_rings(now=t)
     notes = r.take_ring_notes()
     assert len(notes) == 1 and f" {39 * 6 + 6} " in notes[0] and r.rings[0].lost == 40 * 6 + 6
+
+
+def test_tia_reader_write():
+    """tia: Schreiben symbolisch (Kodierung nach dem Typ in der Steuerung, auch Name außerhalb der gelesenen Variablen)
+    und absolut (Ausgänge/Merker über den Bereich, Bit per Lesen-Ändern-Schreiben, DB über db_write)."""
+    pytest.importorskip("s7commplus")
+    from s7commplus import SymbolicTag
+    from s7commplus.protocol import DataType, Ids
+    from plc_common import Variable, get_driver
+    from plc_treiber.tia_io import TagReader
+    items = [{"name": "Anlage_DB.Sollwert", "access_sequence": "8A0E0001.1", "data_type": "REAL"},
+             {"name": "Anlage_DB.Hand", "access_sequence": "8A0E0001.2", "data_type": "BOOL"},
+             {"name": "QArea.Motor", "access_sequence": "90020000.3", "data_type": "BOOL"},
+             {"name": "IO_Override_DB.QW256_VAL", "access_sequence": "8A0E0002.4", "data_type": "WORD"}]
+    tags = {it["name"]: SymbolicTag.from_browse(it) for it in items}
+    by_lid = {t.lids: n for n, t in tags.items()}
+    written, area = [], {Ids.NATIVE_THE_Q_AREA_RID: bytearray(300), "db": bytearray(16)}
+    area[Ids.NATIVE_THE_Q_AREA_RID][4] = 0b1000_0001
+
+    class Client:
+        def connect(self, ip, **kw):
+            pass
+
+        def read_symbolic_multi(self, req):
+            return [tags[by_lid[tuple(lids)]].encode_value(1.0 if "Soll" in by_lid[tuple(lids)] else 0)
+                    if "Soll" in by_lid[tuple(lids)] else tags[by_lid[tuple(lids)]].encode_value(False)
+                    for _a, lids, _x in req]
+
+        def write_symbolic(self, access_area, lids, data, crc=0, *, datatype=None):
+            name = by_lid[tuple(lids)]
+            written.append((name, tags[name].decode_value(data), datatype))
+
+        def read_area(self, rid, start, n):
+            return bytes(area[rid][start:start + n])
+
+        def write_area(self, rid, start, data, *, datatype=None):
+            area[rid][start:start + len(data)] = data
+            written.append(("area", start, datatype))
+
+        def db_read(self, db, start, n):
+            return bytes(area["db"][start:start + n])
+
+        def db_write(self, db, start, data, datatype=None):
+            area["db"][start:start + len(data)] = data
+            written.append((f"DB{db}", start, datatype))
+
+        def disconnect(self):
+            pass
+
+    assert get_driver("tia").can_write
+    plc = Plc(name="S7-1500", driver="tia", params=get_driver("tia").normalize_params({"ip": "10.0.0.1"}))
+    r = TagReader(plc, [Variable(name="Soll", address="Anlage_DB.Sollwert", dtype="REAL")], client_factory=Client,
+                  catalog_items=items)
+    r.connect()
+    r.write("Anlage_DB.Sollwert", "REAL", 21.5)
+    r.write("Anlage_DB.Hand", "BOOL", 1)                          # nicht unter den gelesenen Variablen
+    r.write("QArea.Motor", "BOOL", 1)
+    r.write("IO_Override_DB.QW256_VAL", "INT", 6912)
+    assert written[0][:2] == ("Anlage_DB.Sollwert", 21.5) and written[0][2] == tags["Anlage_DB.Sollwert"].datatype
+    assert written[1][:2] == ("Anlage_DB.Hand", True) and written[2][:2] == ("QArea.Motor", True)
+    assert written[3][:2] == ("IO_Override_DB.QW256_VAL", 6912)
+    written.clear()
+    r.write("A4.2", "BOOL", 1)                                     # Bit: Nachbarbits bleiben
+    assert area[Ids.NATIVE_THE_Q_AREA_RID][4] == 0b1000_0101 and written[-1] == ("area", 4, DataType.BYTE)
+    r.write("Q4.7", "BOOL", 0)
+    assert area[Ids.NATIVE_THE_Q_AREA_RID][4] == 0b0000_0101
+    r.write("AW256", "INT", -2)
+    assert bytes(area[Ids.NATIVE_THE_Q_AREA_RID][256:258]) == b"\xff\xfe" and written[-1][2] == DataType.INT
+    r.write("DB100.DBX0.2", "BOOL", 1)
+    r.write("DB100.DBW2", "INT", 13824)
+    assert area["db"][0] == 0b100 and int.from_bytes(area["db"][2:4], "big") == 13824
+    with pytest.raises(ValueError):
+        r.write("Gibt_es.Nicht", "INT", 1)
+    with pytest.raises(ValueError):
+        r.write("AW256", "INT", 70000)

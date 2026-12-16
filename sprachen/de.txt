@@ -3749,7 +3749,7 @@
 @ Ausgänge schreiben
 > 
 
-@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Nur S7 (snap7).
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7) und tia (S7-1200/1500).
 > 
 
 @ Ausgänge …
@@ -7671,6 +7671,9 @@
 > 
 
 @ Ringpuffer {0}: Zähler nicht lesbar
+> 
+
+@ Typ der Variable kann nicht geschrieben werden
 > 
 
 # ---------------- plc_treiber/tia_taglist.py

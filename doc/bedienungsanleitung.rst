@@ -4616,7 +4616,8 @@ Ausgänge setzen
 ----------------------------------------------------------------------
 
 Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Aktoren
-(Schütze, Ventile, Stellglieder) zu prüfen – nur mit dem Treiber ``s7`` (snap7).
+(Schütze, Ventile, Stellglieder) zu prüfen – mit den Treibern ``s7`` (snap7) und ``tia``
+(S7-1200/1500; geschrieben wird über das Symbol ``QArea.<Symbol>``, ohne Symbol absolut).
 
 * **Ausgänge schreiben** (Werkzeugleiste, beim Öffnen immer aus) gibt das Schreiben frei;
   eingeschaltet erscheint es rot. Geschrieben wird über die Verbindung zum Lesen, also erst
@@ -4648,7 +4649,8 @@ ein direkt geschriebener Ausgang hält dann nur bis zum nächsten Zyklus. Unter 
 wird deshalb der Weg gewählt (wird im Prüfstand gespeichert):
 
 * **Direkt ins Prozessabbild:** für eine CPU ohne bzw. mit leerem Programm oder Ausgänge,
-  die das Programm nicht beschreibt.
+  die das Programm nicht beschreibt. Auch mit geladenem Programm funktioniert das Setzen der
+  Ausgänge, wenn die **CPU in STOP** ist – das Programm schreibt die Ausgänge dann nicht.
 * **Über Override-DB:** Der IO-Check schreibt Wert und Freigabe in einen Datenbaustein; ein
   kleiner Baustein, **am Ende von OB1** aufgerufen, überschreibt die freigegebenen Ausgänge
   nach dem Anwenderprogramm. **Override aufheben** (Rechtsklick) bzw. **Alle Overrides
@@ -4661,8 +4663,11 @@ eine Quelle an: Steuerung, Format (**SCL-Quelle für TIA Portal**, **SCL-** oder
 je Ausgang ``…_EN`` (Freigabe) und ``…_VAL`` (Wert, Kommentar mit Adresse und Symbol), der
 Baustein je Ausgang ``IF …_EN THEN Ausgang := …_VAL``. Die Mnemonik (``A``/``Q``) richtet sich
 nach der IO-Liste. Quelle übersetzen, den Aufruf am Ende von OB1 ergänzen und beides laden.
-Im TIA Portal muss der DB **nicht optimiert** sein und die Nummer aus dem Dialog haben
-(*Eigenschaften › Allgemein*), außerdem *PUT/GET-Kommunikation zulassen*.
+Mit dem Treiber ``s7`` muss der DB im TIA Portal **nicht optimiert** sein und die Nummer
+aus dem Dialog haben (*Eigenschaften › Allgemein*), außerdem *PUT/GET-Kommunikation
+zulassen*. Mit dem Treiber ``tia`` (und *SCL-Quelle für TIA Portal*) schreibt der IO-Check
+symbolisch in ``IO_Override_DB`` – der DB bleibt optimiert, die Nummer ist beliebig, PUT/GET
+ist nicht nötig.
 
 .. figure:: images/iocheck_override.png
    :alt: Override-Baustein erzeugen
@@ -4926,8 +4931,11 @@ Die **Steuertabelle** beobachtet beliebige Adressen und schreibt Werte in die
 Steuerung – Merker, Datenbausteine, Ein- und Ausgänge –, ähnlich der
 Beobachtungs- und Steuertabelle im TIA Portal. Aufruf: Logger › **Analyse ›
 Steuertabelle …** oder im Konfigurationsprogramm der Knopf **Steuertabelle …** bei
-den Steuerungen. Schreiben können bisher Steuerungen mit dem Treiber ``s7``
-(S7-300/400/1200/1500 mit PUT/GET); beobachten lässt sich mit jedem Treiber.
+den Steuerungen. Schreiben können Steuerungen mit dem Treiber ``s7``
+(S7-300/400/1200/1500 mit PUT/GET) und ``tia`` (S7-1200/1500 über S7CommPlus: symbolische
+Namen wie ``Anlage_DB.Sollwert`` oder ``QArea.Lampe``, auch in optimierten Bausteinen, oder
+absolute Adressen wie ``MW10``, ``A4.0``, ``DB5.DBW2`` – Datenbausteine dann nicht
+optimiert); beobachten lässt sich mit jedem Treiber.
 
 **Zeilen:** *Steuerung*, *Adresse* (z. B. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``,
 ``A4.0``, ``AW256``), *Typ* (wird aus ``MW``/``DBD`` … vorgeschlagen), *Messbereich*,

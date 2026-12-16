@@ -3162,6 +3162,15 @@ def test_override_layout_and_source():
     eng = ov.source(es, "s7_awl", 12, 34, de=False, stamp="x")
     assert "      JCN   X001;" in eng and "      =     Q 4.0;" in eng
     assert "DUMMY" in ov.source([], "s7_scl", stamp="x")
+    # Treiber tia: symbolisch in den (optimierten) DB, direkt über QArea.<Symbol>
+    assert ov.override_steps(sigs[2], 6912, es, 100, "IO_Override_DB") == [
+        ("IO_Override_DB.QW256_VAL", "INT", 6912), ("IO_Override_DB.QW256_EN", "BOOL", 1)]
+    assert ov.release_steps(sigs[0], es, 100, "IO_Override_DB") == [("IO_Override_DB.Q4_0_EN", "BOOL", 0)]
+    sigs[0].symbol = "Motor"
+    assert ov.direct_steps(sigs[0], 1, "tia") == [("QArea.Motor", "BOOL", 1)]
+    assert ov.direct_steps(sigs[1], 1, "tia") == [("A4.1", "BOOL", 1)]
+    sym = ov.source(es, "tia_scl", 100, symbolic=True, stamp="x")
+    assert "{ S7_Optimized_Access := 'TRUE' }\nVERSION : 0.1\nNON_RETAIN" in sym and "darf optimiert sein" in sym
 
 
 def test_make_metainfo():
