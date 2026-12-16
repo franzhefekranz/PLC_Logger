@@ -158,6 +158,8 @@ def source(entries, fmt="tia_scl", db=100, fc=100, de=True, name="IO_Override", 
         raise ValueError(fmt)
     head = [f"Override der Ausgaenge fuer den IO-Check (PLC Datenlogger, erzeugt {stamp})",
             f"DB{db}: je Ausgang Freigabe _EN und Wert _VAL; Baustein am ENDE von OB1 aufrufen (nach dem Anwenderprogramm).",
+            "Wirkt nur, wenn OB1 das gesamte Prozessabbild der Ausgaenge schreibt (keine Teilprozessabbilder in "
+            "anderen OBs, keine Peripheriezugriffe).",
             "Nur zur Inbetriebnahme! Nach Aenderungen der IO-Liste neu erzeugen und laden."]
     if fmt == "tia_scl" and symbolic:
         head.append(f"TIA Portal: Zugriff symbolisch ueber den Treiber tia ({name}_DB), DB darf optimiert sein.")

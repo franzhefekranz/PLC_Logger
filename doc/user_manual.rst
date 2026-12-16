@@ -4559,6 +4559,15 @@ the DB stays optimized, any number will do, PUT/GET is not needed.
 
    Generate override block: controller, source format, DB and FC number.
 
+.. note::
+
+   The override only works if the outputs are output via the process image of OB1: the
+   complete process image of the outputs is written at the end of the OB1 cycle (process
+   image partition "OB1-PI" or "Automatic update") and there are **no process image
+   partitions** (PIP) that are updated in other OBs (e.g. cyclic interrupt OB35/OB30 …).
+   Outputs in a process image partition or direct peripheral accesses (``PQW``, ``:P``) are
+   not reliably overwritten by the block at the end of OB1.
+
 **Logix (driver clx):** for a Logix controller the dialog offers **L5X routine for Studio
 5000** and **Structured Text for Studio 5000** (text to paste). It creates the controller tags
 ``IO_Override_EN`` and ``IO_Override_DO`` (DINT arrays, one bit per output for enable and

@@ -4683,6 +4683,15 @@ ist nicht nötig.
 
    Override-Baustein erzeugen: Steuerung, Quellformat, DB- und FC-Nummer.
 
+.. note::
+
+   Der Override wirkt nur, wenn die Ausgänge über das Prozessabbild von OB1 ausgegeben
+   werden: Das gesamte Prozessabbild der Ausgänge wird am Ende des OB1-Zyklus geschrieben
+   (Prozessabbild-Partition „OB1-PA“ bzw. „Automatische Aktualisierung“), und es gibt
+   **keine Teilprozessabbilder** (TPA), die in anderen OBs (z. B. Weckalarm-OB35/OB30 …)
+   aktualisiert werden. Ausgänge in einem Teilprozessabbild oder direkte Peripheriezugriffe
+   (``PAW``, ``:P``) überschreibt der Baustein am Ende von OB1 nicht zuverlässig.
+
 **Logix (Treiber clx):** Für eine Logix-Steuerung bietet der Dialog **L5X-Routine für
 Studio 5000** und **Structured Text für Studio 5000** (Text zum Einfügen). Erzeugt werden die
 Controller-Tags ``IO_Override_EN`` und ``IO_Override_DO`` (DINT-Arrays, je Ausgang ein Bit
