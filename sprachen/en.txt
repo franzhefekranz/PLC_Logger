@@ -3749,8 +3749,8 @@
 @ Ausgänge schreiben
 > Write outputs
 
-@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7) und tia (S7-1200/1500).
-> Enable: set digital and analog outputs from the context menu of the signal list (each write is confirmed and recorded in the event log). Drivers s7 (snap7) and tia (S7-1200/1500).
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix).
+> Enable: set digital and analog outputs from the context menu of the signal list (each write is confirmed and recorded in the event log). Drivers s7 (snap7), tia (S7-1200/1500) and clx (Logix).
 
 @ Ausgänge …
 > Outputs …
@@ -4126,6 +4126,9 @@
 
 @ Override aufheben ({0})
 > Release override ({0})
+
+@ {0}: Override-DB gibt es nur für Siemens S7 (Treiber s7 und tia) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
+> {0}: the override DB only exists for Siemens S7 (drivers s7 and tia) – choose “Directly into the process image” under “Outputs …”
 
 @ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
 > {0} is not in the override DB – generate the override block again and download it to the PLC
@@ -6390,6 +6393,18 @@
 
 @ keine Antwort innerhalb von {0} ms
 > no response within {0} ms
+
+@ {0} {1}: {2}
+> {0} {1}: {2}
+
+@ Anlegen von
+> Creating
+
+@ Lesen von
+> Reading
+
+@ Schreiben von
+> Writing
 
 # ---------------- plc_treiber/fins.py
 

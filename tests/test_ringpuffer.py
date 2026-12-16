@@ -590,3 +590,55 @@ def test_tia_reader_write():
         r.write("Gibt_es.Nicht", "INT", 1)
     with pytest.raises(ValueError):
         r.write("AW256", "INT", 70000)
+
+
+def test_clx_reader_write():
+    """clx: Schreiben über einen eigenen libplctag-Tag (anlegen, lesen, setzen, schreiben, freigeben); BOOL über
+    plc_tag_set_bit (Bit-Tag ``Tag.3``: Bit des Tags), Fehler und Verbindungsfehler verständlich."""
+    from plc_common import get_driver
+    from plc_treiber.clx_io import TagReader
+    calls = []
+
+    class Lib:
+        def create(self, attrs, timeout):
+            name = dict(p.split("=", 1) for p in attrs.split("&"))["name"]
+            calls.append(("create", name, timeout))
+            return -3 if name == "Offline" else (-19 if name == "Fehlt" else 7)
+
+        def read(self, h, timeout):
+            calls.append(("read", h))
+            return 0
+
+        def set(self, h, dtype, offset, value):
+            calls.append(("set", dtype, offset, value))
+            return 0
+
+        def set_bit(self, h, bit, value):
+            calls.append(("set_bit", bit, value))
+            return 0
+
+        def write(self, h, timeout):
+            calls.append(("write", h))
+            return 0
+
+        def destroy(self, h):
+            calls.append(("destroy", h))
+
+        def decode(self, rc):
+            return {-3: "PLCTAG_ERR_BAD_CONNECTION", -19: "PLCTAG_ERR_NOT_FOUND"}.get(rc, str(rc))
+
+    assert get_driver("clx").can_write
+    plc = Plc(name="L83", driver="clx", params=get_driver("clx").normalize_params({"ip": "10.0.0.2"}))
+    r = TagReader(plc, [], lib=Lib())
+    r.write("Local:2:O.Data.3", "BOOL", 1)
+    assert calls == [("create", "Local:2:O.Data.3", 2000), ("read", 7), ("set_bit", 0, 1), ("write", 7),
+                     ("destroy", 7)]
+    calls.clear()
+    r.write("Program:Main.Sollwert", "REAL", 21.5)
+    assert ("set", "REAL", 0, 21.5) in calls and calls[-1] == ("destroy", 7)
+    with pytest.raises(RuntimeError, match="NOT_FOUND"):
+        r.write("Fehlt", "DINT", 1)
+    with pytest.raises(ConnectionError):
+        r.write("Offline", "DINT", 1)
+    with pytest.raises(ValueError):
+        r.write("Sollwert", "STRING", 1)

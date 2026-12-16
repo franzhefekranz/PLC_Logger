@@ -66,6 +66,8 @@ GETTERS = {
     "UDINT": "plc_tag_get_uint32", "ULINT": "plc_tag_get_uint64", "REAL": "plc_tag_get_float32",
     "LREAL": "plc_tag_get_float64", "BOOL": "plc_tag_get_uint8",
 }
+# Setter-Funktion je Datentyp (Wert an Byte-Offset in den Puffer schreiben); BOOL über plc_tag_set_bit.
+SETTERS = {k: v.replace("_get_", "_set_") for k, v in GETTERS.items() if k != "BOOL"}
 _CTYPES = {
     "plc_tag_get_int8": ctypes.c_int8, "plc_tag_get_int16": ctypes.c_int16, "plc_tag_get_int32": ctypes.c_int32,
     "plc_tag_get_int64": ctypes.c_int64, "plc_tag_get_uint8": ctypes.c_uint8, "plc_tag_get_uint16": ctypes.c_uint16,
@@ -146,6 +148,15 @@ class PlcTagLib:
         self._sig("plc_tag_get_int_attribute", ctypes.c_int, [i32, cp, ctypes.c_int])
         for name, ct in _CTYPES.items():
             self._sig(name, ct, [i32, ctypes.c_int])
+        # Schreiben (Steuertabelle, IO-Check); fehlt eine Funktion (sehr alte Bibliothek), kann nur nicht geschrieben
+        # werden
+        try:
+            self._sig("plc_tag_write", ctypes.c_int, [i32, ctypes.c_int])
+            self._sig("plc_tag_set_bit", ctypes.c_int, [i32, ctypes.c_int, ctypes.c_int])
+            for name in SETTERS.values():
+                self._sig(name, ctypes.c_int, [i32, ctypes.c_int, _CTYPES[name.replace("_set_", "_get_")]])
+        except AttributeError:
+            pass
         # Versionsnummer der Bibliothek (Attribute des "Tags" 0), nur zur Anzeige.
         self.version = ""
         try:
@@ -199,6 +210,19 @@ class PlcTagLib:
     def get_bit(self, h, bit):
         """Bit ``bit`` des gelesenen Puffers."""
         return float(self.dll.plc_tag_get_bit(h, bit) > 0)
+
+    def write(self, h, timeout_ms):
+        """plc_tag_write: Puffer in die Steuerung schreiben (synchron mit Zeitlimit) -> Status."""
+        return self.dll.plc_tag_write(h, timeout_ms)
+
+    def set(self, h, dtype, offset, value):
+        """Wert des Typs ``dtype`` an den Byte-Offset ``offset`` des Puffers schreiben -> Status."""
+        v = float(value) if dtype in ("REAL", "LREAL") else int(value)
+        return getattr(self.dll, SETTERS[dtype])(h, offset, v)
+
+    def set_bit(self, h, bit, value):
+        """Bit ``bit`` des Puffers setzen/löschen (bei einem Bit-Tag wie ``Status.3`` gilt dessen Bit) -> Status."""
+        return self.dll.plc_tag_set_bit(h, bit, 1 if value else 0)
 
 
 _lib = None
@@ -485,6 +509,36 @@ class TagReader(RingSupport):
         if active and n_conn_err == len(active):
             raise ConnectionError(next(iter(self.errors.values()), tr("keine Antwort")))
         return out
+
+    # ------------------------------------------------------------------ Schreiben (Steuertabelle, IO-Check)
+    def write(self, address, dtype, value):
+        """Einen Tag schreiben, z. B. ``Sollwert``, ``Program:Main.Hand``, ``Local:2:O.Data`` oder ein Bit
+        ``Local:2:O.Data.3`` (Bit-Tag: libplctag schreibt es mit dem CIP-Dienst Read-Modify-Write, die übrigen Bits
+        bleiben unberührt). Eigener Tag je Schreibvorgang (anlegen, lesen, ändern, schreiben, freigeben)."""
+        lib = self.lib or get_lib()
+        name, dtype = (address or "").strip(), (dtype or "").upper()
+        if dtype != "BOOL" and dtype not in SETTERS:
+            raise ValueError(tr("Typ {0} wird nicht unterstützt").format(dtype))
+        if not check_tag_name(name):
+            raise ValueError(tr("Ungültiger Tag-Name „{0}“").format(name))
+
+        def check(rc, what):
+            if rc in (PLCTAG_STATUS_OK, None):
+                return
+            text = tr("{0} {1}: {2}").format(what, name, lib.decode(rc))
+            raise ConnectionError(text) if rc in CONNECTION_ERRORS else RuntimeError(text)
+        h = lib.create(tag_attrs(self.plc, name, 1), self.timeout_ms)
+        if h < 0:
+            check(h, tr("Anlegen von"))
+        try:
+            check(lib.read(h, self.timeout_ms), tr("Lesen von"))
+            if dtype == "BOOL":
+                check(lib.set_bit(h, 0, value), tr("Schreiben von"))
+            else:
+                check(lib.set(h, dtype, 0, value), tr("Schreiben von"))
+            check(lib.write(h, self.timeout_ms), tr("Schreiben von"))
+        finally:
+            lib.destroy(h)
 
     def close(self):
         """Alle Tags freigeben (die Verbindung schließt libplctag, sobald kein Tag sie mehr benutzt)."""

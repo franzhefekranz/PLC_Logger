@@ -1386,7 +1386,7 @@ class IoCheckWindow(QMainWindow):
         self.chk_write = QCheckBox(tr("Ausgänge schreiben"))
         self.chk_write.setToolTip(tr("Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste "
                                      "setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll "
-                                     "festgehalten). Treiber s7 (snap7) und tia (S7-1200/1500)."))
+                                     "festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix)."))
         self.chk_write.toggled.connect(self._write_toggled)
         tb.addWidget(self.chk_write)
         self.act_outputs = act(tr("Ausgänge …"), lambda: None,
@@ -2795,6 +2795,9 @@ class IoCheckWindow(QMainWindow):
         import plc_override as ov
         if self._out_way() != "override":
             return ov.direct_steps(sig, raw, self._driver_id(self._plc_index(sig)))
+        if self._driver_id(self._plc_index(sig)) not in ("s7", "tia"):
+            return tr("{0}: Override-DB gibt es nur für Siemens S7 (Treiber s7 und tia) – unter „Ausgänge …“ "
+                      "„Direkt ins Prozessabbild“ wählen").format(sig.address)
         db, entries, dbname = self._layout_for(self._plc_index(sig))
         steps = ov.override_steps(sig, raw, entries, db, dbname) if db else None
         if steps is None:

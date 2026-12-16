@@ -19,6 +19,7 @@ from plc_treiber.ringbuffer import RING_TYPES
 class ClxDriver(Driver):
     """Treiber „clx“ (siehe Modulbeschreibung); gelesen wird mit libplctag (clx_io.TagReader)."""
     id = "clx"
+    can_write = True                     # Steuertabelle, IO-Check (siehe clx_io.TagReader.write)
     name = tr("Allen-Bradley Logix (EtherNet/IP, libplctag)")
     description = tr("ControlLogix, CompactLogix, Micro800; Tag-Namen wie in Studio 5000")
     params = [

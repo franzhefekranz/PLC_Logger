@@ -4496,7 +4496,12 @@ Setting outputs
 
 Digital and analog outputs can be set from the IO check to test actuators (contactors,
 valves, positioners) – with the drivers ``s7`` (snap7) and ``tia`` (S7-1200/1500; written
-via the symbol ``QArea.<symbol>``, without a symbol absolutely).
+via the symbol ``QArea.<symbol>``, without a symbol absolutely) and ``clx`` (Allen-Bradley
+Logix; the address is the tag of the output, e.g. ``Local:2:O.Data.3`` – a bit is written
+with *read-modify-write*, the other bits stay untouched). With Logix there is only the direct
+method: the output holds as long as the program does not write the tag itself; in program
+mode the output modules take the state configured for it (usually off), so written values
+have no effect.
 
 * **Write outputs** (toolbar, always off when opened) enables writing; when on it is shown
   in red. Writing uses the reading connection, so first **Start reading**.
@@ -4809,7 +4814,8 @@ button **Control table …** with the controllers. Controllers with the driver `
 (S7-300/400/1200/1500 with PUT/GET) and ``tia`` (S7-1200/1500 via S7CommPlus: symbolic names
 such as ``Anlage_DB.Sollwert`` or ``QArea.Lamp``, also in optimized blocks, or absolute
 addresses such as ``MW10``, ``A4.0``, ``DB5.DBW2`` – data blocks then not optimized) can
-write; monitoring works with every driver.
+write, as well as ``clx`` (Allen-Bradley Logix: tag names such as ``Setpoint``,
+``Program:Main.Manual`` or a bit ``Local:2:O.Data.3``); monitoring works with every driver.
 
 **Rows:** *Controller*, *Address* (e.g. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``, ``A4.0``,
 ``AW256``), *Type* (suggested from ``MW``/``DBD`` …), *Measuring range*, *Comment*,

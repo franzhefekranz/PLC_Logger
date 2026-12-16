@@ -9,7 +9,7 @@ im TIA Portal).
 * **Beobachten**: liest die Zeilen zyklisch (eigene Verbindung je Steuerung, alle Treiber).
 * **Schreiben freigeben** (rot) und **Steuerwerte schreiben**: schreibt die angehakten Zeilen mit Steuerwert – nach
   einer Rückfrage mit der Liste „Adresse: bisher → neu“. Jeder Schreibvorgang steht im Ereignisprotokoll (Benutzer,
-  Steuerung, Adresse, alter und neuer Wert). Schreiben können nur Treiber mit ``can_write`` (``s7`` und ``tia``).
+  Steuerung, Adresse, alter und neuer Wert). Schreiben können nur Treiber mit ``can_write`` (``s7``, ``tia`` und ``clx``).
 
 Hinweis: Ausgänge (A/Q) und Eingänge im Prozessabbild überschreibt das SPS-Programm im nächsten Zyklus, sofern es sie
 selbst beschreibt – wie beim „Steuern“ im TIA Portal; Forcen ist das nicht.

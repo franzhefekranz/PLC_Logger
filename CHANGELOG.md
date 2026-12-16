@@ -19,6 +19,8 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 - Treiber `tia` (S7-1200/1500, S7CommPlus) kann **schreiben**: Steuertabelle und IO-Check *Ausgänge setzen* mit
   symbolischen Namen (auch in optimierten Bausteinen) oder absoluten Adressen (Bits per Lesen-Ändern-Schreiben). Der
   Override-DB aus der *SCL-Quelle für TIA Portal* wird mit `tia` symbolisch beschrieben und darf optimiert bleiben.
+- Treiber `clx` (Allen-Bradley Logix, libplctag) kann **schreiben**: Steuertabelle und IO-Check *Ausgänge setzen*
+  (direkt; Bits wie `Local:2:O.Data.3` atomar per CIP Read-Modify-Write).
 
 ### Build
 

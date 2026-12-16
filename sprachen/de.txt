@@ -3749,7 +3749,7 @@
 @ Ausgänge schreiben
 > 
 
-@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7) und tia (S7-1200/1500).
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix).
 > 
 
 @ Ausgänge …
@@ -4125,6 +4125,9 @@
 > 
 
 @ Override aufheben ({0})
+> 
+
+@ {0}: Override-DB gibt es nur für Siemens S7 (Treiber s7 und tia) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
 > 
 
 @ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
@@ -6389,6 +6392,18 @@
 > 
 
 @ keine Antwort innerhalb von {0} ms
+> 
+
+@ {0} {1}: {2}
+> 
+
+@ Anlegen von
+> 
+
+@ Lesen von
+> 
+
+@ Schreiben von
 > 
 
 # ---------------- plc_treiber/fins.py

@@ -4617,7 +4617,12 @@ Ausgänge setzen
 
 Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Aktoren
 (Schütze, Ventile, Stellglieder) zu prüfen – mit den Treibern ``s7`` (snap7) und ``tia``
-(S7-1200/1500; geschrieben wird über das Symbol ``QArea.<Symbol>``, ohne Symbol absolut).
+(S7-1200/1500; geschrieben wird über das Symbol ``QArea.<Symbol>``, ohne Symbol absolut)
+sowie ``clx`` (Allen-Bradley Logix; die Adresse ist der Tag des Ausgangs, z. B.
+``Local:2:O.Data.3`` – ein Bit wird mit *Read-Modify-Write* geschrieben, die übrigen Bits
+bleiben unberührt). Bei Logix gibt es nur den direkten Weg: Der Ausgang hält, solange das
+Programm den Tag nicht selbst beschreibt; im Programm-Modus nehmen die Ausgangsbaugruppen
+den dafür eingestellten Zustand an (meist aus), geschriebene Werte wirken dann nicht.
 
 * **Ausgänge schreiben** (Werkzeugleiste, beim Öffnen immer aus) gibt das Schreiben frei;
   eingeschaltet erscheint es rot. Geschrieben wird über die Verbindung zum Lesen, also erst
@@ -4935,7 +4940,9 @@ den Steuerungen. Schreiben können Steuerungen mit dem Treiber ``s7``
 (S7-300/400/1200/1500 mit PUT/GET) und ``tia`` (S7-1200/1500 über S7CommPlus: symbolische
 Namen wie ``Anlage_DB.Sollwert`` oder ``QArea.Lampe``, auch in optimierten Bausteinen, oder
 absolute Adressen wie ``MW10``, ``A4.0``, ``DB5.DBW2`` – Datenbausteine dann nicht
-optimiert); beobachten lässt sich mit jedem Treiber.
+optimiert) sowie ``clx`` (Allen-Bradley Logix: Tag-Namen wie ``Sollwert``,
+``Program:Main.Hand`` oder ein Bit ``Local:2:O.Data.3``); beobachten lässt sich mit jedem
+Treiber.
 
 **Zeilen:** *Steuerung*, *Adresse* (z. B. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``,
 ``A4.0``, ``AW256``), *Typ* (wird aus ``MW``/``DBD`` … vorgeschlagen), *Messbereich*,
