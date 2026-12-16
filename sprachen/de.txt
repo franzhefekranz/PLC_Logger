@@ -3830,7 +3830,7 @@
 @ eben gewechselt
 > 
 
-@ Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status
+@ Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status, Ausgang setzen
 > 
 
 @ Matrix

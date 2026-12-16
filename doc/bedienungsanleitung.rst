@@ -4634,7 +4634,10 @@ nicht offengelegt); bei laufendem Programm hilft der Override (siehe unten).
   Analogausgang): Der Wert wird in der **Prozessgröße** eingegeben (z. B. *25 bar*) und über
   den Messbereich des Signals auf den SPS-Wert umgerechnet (0 … 100 bar → 0 … 27648, also
   6912). Vor jedem Schreiben zeigt eine Rückfrage Adressen, Werte und Weg (Vorgabe *Nein*).
-* Ein gesetzter Ausgang zeigt in der Wertspalte ✋, der Tooltip den geschriebenen Wert.
+* Digitalausgänge lassen sich genauso per **Rechtsklick in der Matrix** setzen (unter den
+  Statuseinträgen).
+* Ein gesetzter Ausgang zeigt in der Wertspalte und in der Matrix ✋, der Tooltip den
+  geschriebenen Wert.
   Jeder Schreibvorgang steht mit Prüfer im **Ereignisprotokoll**.
 
 .. figure:: images/iocheck_ausgaenge.png
@@ -7105,7 +7108,7 @@ Reiter Signalliste (IO-Check)
    * - Rechtsklick auf eine Spaltenüberschrift
      - Filter der Spalte: Text („enthält …“) oder einzelne Werte ankreuzen
    * - Matrix: Klick / Doppelklick / Rechtsklick
-     - Signal wählen / OK setzen bzw. zurücknehmen / Status wählen
+     - Signal wählen / OK setzen bzw. zurücknehmen / Status wählen, Ausgang setzen
 
 *Mehr dazu:* `Signalliste und Prüfstatus <io-signalliste_>`__
 

@@ -578,6 +578,16 @@ def test_iocheck_override_logix(qt_log, tmp_path):
         mb.kind, mb.dtype, mb.plc = "DO", "BOOL", "MB"
         w.project.signals = [do, ao, mb]
         w._rebuild()
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(w)                                   # Rechtsklick in der Matrix: Ausgang setzen
+        w.matrix.extra_menu(menu, do)
+        acts = {x.text(): x for x in menu.actions()}
+        assert "✋ Ausgang setzen: 1 (1)" in acts and not acts["✋ Ausgang setzen: 1 (1)"].isEnabled()
+        w.chk_write.setChecked(True)
+        menu = QMenu(w)
+        w.matrix.extra_menu(menu, do)
+        assert {x.text(): x for x in menu.actions()}["✋ Ausgang setzen: 0 (1)"].isEnabled()
+        w.chk_write.setChecked(False)
         dlg = d.OverrideDialog(w, w.plcs, w.out_opts)
         assert dlg.cb_fmt.itemData(0) == "logix_l5x" and not dlg.sp_db.isEnabled()
         dlg.cb_plc.setCurrentIndex(1)

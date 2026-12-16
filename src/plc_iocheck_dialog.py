@@ -503,7 +503,7 @@ class MatrixWidget(QWidget):
     """Binärsignale als Raster von LEDs (Zeile = Byte, Spalte = Bit), mit Prüfstatus und Hervorhebung frischer Wechsel.
 
     Klick wählt ein Signal (``selected``), Doppelklick schaltet OK an/aus, Rechtsklick öffnet das Statusmenü
-    (``status_request``).
+    (``status_request``); ``extra_menu(menu, signal)`` ergänzt es (Ausgänge setzen).
     """
     selected = Signal(object)               # Signal angeklickt
     status_request = Signal(object, str)    # (Signal, Status) über Doppelklick/Kontextmenü
@@ -518,6 +518,7 @@ class MatrixWidget(QWidget):
         self._height = 100
         self.layout_items = []              # [(QRectF, Signal)]
         self.current = None
+        self.extra_menu = None              # fn(QMenu, Signal): weitere Einträge im Rechtsklickmenü
         self.setMouseTracking(True)
 
     def set_rows(self, rows):
@@ -621,6 +622,10 @@ class MatrixWidget(QWidget):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor("#1e88e5"))
             p.drawEllipse(QRectF(r.right() - 9, r.top() + 3, 6, 6))
+        if getattr(sig, "forced", ""):              # vom IO-Check gesetzter Ausgang: rote Hand oben links
+            p.setFont(small)
+            p.setPen(QColor("#c62828"))
+            p.drawText(r.adjusted(2, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, "✋")
         if sig is self.current:
             p.setPen(QPen(QColor("#1565c0"), 2))
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -646,6 +651,9 @@ class MatrixWidget(QWidget):
             lines.append(escape(f"{sig.checked_at} {sig.checker}"))
         if sig.remark:
             lines.append(escape(sig.remark))
+        if getattr(sig, "forced", ""):
+            lines.append(f"<span style='color:#c62828'>✋ {escape(tr('Vom IO-Check gesetzt: {0}').format(sig.forced))}"
+                         "</span>")
         self.setToolTip("<br>".join(x for x in lines if x))
 
     def mousePressEvent(self, ev):
@@ -662,6 +670,9 @@ class MatrixWidget(QWidget):
                 a = menu.addAction(f"{STATUS_MARK[st] or '○'}  " + (tr("Zurücksetzen") if st == "offen"
                                                                     else tr(io.STATUS[st])))
                 a.triggered.connect(lambda _=False, s=st: self.status_request.emit(sig, s))
+            if self.extra_menu is not None:
+                self.extra_menu(menu, sig)
+            menu.setToolTipsVisible(True)
             menu.exec(ev.globalPosition().toPoint())
 
     def mouseDoubleClickEvent(self, ev):
@@ -1554,12 +1565,13 @@ class IoCheckWindow(QMainWindow):
         mrow.addWidget(legend)
         mrow.addStretch(1)
         mv.addLayout(mrow)
-        hint = QLabel(tr("Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status"))
+        hint = QLabel(tr("Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status, Ausgang setzen"))
         hint.setObjectName("muted")
         mv.addWidget(hint)
         self.matrix = MatrixWidget()
         self.matrix.selected.connect(self._matrix_selected)
         self.matrix.status_request.connect(lambda s, st: self.set_status([s], st))
+        self.matrix.extra_menu = lambda menu, sig: self._outputs_table_menu(menu, [sig])
         sa = QScrollArea()
         sa.setWidget(self.matrix)
         sa.setWidgetResizable(False)
@@ -2969,6 +2981,7 @@ class IoCheckWindow(QMainWindow):
             msg = tr("IO-Check: Override von {0} aufgehoben").format(text)
         self.statusBar().showMessage(msg, 8000)
         self.model.refresh_rows([sig])
+        self.matrix.update()
         try:
             from plc_events import EventLog, event_log_path
             EventLog(event_log_path(self._conn())).note(msg, user=io.user_name())

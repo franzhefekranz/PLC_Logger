@@ -4511,8 +4511,10 @@ are not published); with the program running the override helps (see below).
   value is entered in the **process unit** (e.g. *25 bar*) and converted to the PLC value
   using the measuring range of the signal (0 … 100 bar → 0 … 27648, i.e. 6912). Before every
   write a confirmation shows addresses, values and method (default *No*).
-* An output that has been set shows ✋ in the value column, the tooltip shows the value
-  written. Every write is recorded with the tester in the **event log**.
+* Digital outputs can also be set by **right-clicking in the matrix** (below the status
+  entries).
+* An output that has been set shows ✋ in the value column and in the matrix, the tooltip
+  shows the value written. Every write is recorded with the tester in the **event log**.
 
 .. figure:: images/en/iocheck_ausgaenge.png
    :alt: Setting outputs
@@ -6950,7 +6952,7 @@ Tab Signal list (IO check)
    * - Right-click on a column heading
      - Column filter: text (“contains …”) or tick individual values
    * - Matrix: click / double-click / right-click
-     - Select the signal / set or undo OK / choose the status
+     - Select the signal / set or undo OK / choose the status, set output
 
 *More:* `Signal list and test status <io-signalliste_>`__
 

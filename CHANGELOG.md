@@ -14,6 +14,10 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- IO-Check: Digitalausgänge auch per **Rechtsklick in der Matrix** setzen; gesetzte Ausgänge tragen dort ✋.
+
 ### Build
 
 - Anleitung und erzeugte Override-Quelle: Der Override wirkt nur, wenn OB1 das gesamte Prozessabbild der Ausgänge

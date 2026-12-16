@@ -3830,8 +3830,8 @@
 @ eben gewechselt
 > just changed
 
-@ Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status
-> Click: select signal · Double-click: OK on/off · Right-click: status
+@ Klick: Signal wählen · Doppelklick: OK an/aus · Rechtsklick: Status, Ausgang setzen
+> Click: select signal · double-click: OK on/off · right-click: status, set output
 
 @ Matrix
 > Matrix
