@@ -323,8 +323,16 @@ echo "[6/7] $OUT ..."
 # --appimage-extract-and-run: funktioniert auch ohne FUSE (z. B. im Docker-Container)
 RTARG=()
 [[ -s "$RUNTIME" ]] && RTARG=(--runtime-file "$RUNTIME")
+# Update-Information (AppImageUpdate, Gear Lever …): neueste Release-Version auf GitHub; appimagetool legt dazu
+# $OUT.zsync an, das neben dem AppImage ins Release gehört. UPDATE_INFO="" schaltet es ab.
+GH_REPO="${GITHUB_REPOSITORY:-franzhefekranz/PLC_Logger}"
+UPDATE_INFO="${UPDATE_INFO-gh-releases-zsync|${GH_REPO%%/*}|${GH_REPO##*/}|latest|$APP-*-$ARCH.AppImage.zsync}"
+[[ -n "$UPDATE_INFO" ]] && RTARG+=(-u "$UPDATE_INFO")
 ARCH="$ARCH" "$TOOL" --appimage-extract-and-run --no-appstream "${RTARG[@]}" "$AD" "$OUT"
 chmod +x "$OUT"
+# appimagetool legt die .zsync-Datei im aktuellen Verzeichnis oder neben dem AppImage an
+[[ -f "$(basename "$OUT").zsync" && ! -f "$OUT.zsync" ]] && mv "$(basename "$OUT").zsync" "$OUT.zsync"
+[[ -n "$UPDATE_INFO" && ! -f "$OUT.zsync" ]] && echo "[HINWEIS] keine $OUT.zsync (zsyncmake fehlt?) – Updates per AppImageUpdate gehen dann nicht."
 
 # ------------------------------------------------------------------ 7. Debian-Paket (.deb) aus demselben AppDir
 # Für Debian, Ubuntu, Mint und Raspberry Pi OS: installiert das Programm nach /usr/lib/PLCDatenlogger (gleicher Aufbau

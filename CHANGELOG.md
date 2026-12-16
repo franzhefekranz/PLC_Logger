@@ -14,6 +14,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Build
+
+- AppImage mit Update-Information (`gh-releases-zsync`, neueste Version auf GitHub): AppImageUpdate, Gear Lever u. a.
+  können es aktualisieren; die `.zsync`-Datei liegt im Release neben dem AppImage.
+- README-Titel „PLC Datenlogger“ wie der Name im Startmenü (Hinweis des AppImage-Katalogs).
+
 ## [3.28.0] – 2026-12-15
 
 ### Neu

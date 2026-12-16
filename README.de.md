@@ -1,4 +1,4 @@
-# PLC Logger
+# PLC Datenlogger
 
 🇬🇧 [English](README.md) · 🇩🇪 Deutsch
 
