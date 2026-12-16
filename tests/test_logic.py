@@ -3223,6 +3223,30 @@ def test_override_logix():
     assert lines[3].startswith("IF IO_Override_EN[0].0 THEN Local:2:O.Data.3")
 
 
+def test_io_web_bridge_outputs():
+    """Webseite: Ausgang setzen nur mit Freigabe am PC, nur DO/AO, Analogwert im Messbereich; Momentaufnahme mit
+    Freigabe, Weg und Kennzeichnung."""
+    import plc_iocheck as io
+    do = io.new_signal("A4.0", symbol="Motor")
+    ao = io.new_signal("AW256", symbol="Ventil", range_text="0..100 bar")
+    di = io.new_signal("E0.0")
+    b = io.IoWebBridge()
+    b.publish([do, ao, di], None, "Test", [])
+    assert b.command(b.version, "out", 0, {"v": 1}, "anna") == "outputs"
+    b.set_outputs(True, "override")
+    snap = b.snapshot()
+    assert snap["outw"] and snap["way"] == "override" and snap["dyn"][0][11] == ""
+    assert b.command(b.version, "out", 2, {"v": 1}, "anna") == "kind"
+    assert b.command(b.version, "out", 0, {"v": 5}, "anna") == "value"
+    assert b.command(b.version, "out", 1, {"eng": 120}, "anna") == "range"
+    assert b.command(b.version, "out", 1, {"eng": "x"}, "anna") == "value"
+    assert b.command(b.version, "out", 0, {"v": 1}, "anna") == ""
+    assert b.command(b.version, "out", 1, {"eng": 25}, "anna") == ""
+    assert b.command(b.version, "out_rel", 0, {}, "anna") == ""
+    got = [b.commands.get_nowait() for _ in range(3)]
+    assert got == [("out", do, {"v": 1}, "anna"), ("out", ao, {"eng": 25.0}, "anna"), ("out_rel", do, None, "anna")]
+
+
 def test_scaling_for_writing():
     """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
     import plc_iocheck as io

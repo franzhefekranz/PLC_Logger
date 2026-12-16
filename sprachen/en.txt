@@ -4097,6 +4097,12 @@
 @ ■ Lesen stoppen
 > ■ Stop reading
 
+@ {0}: Ausgang {1} nicht geschrieben – am PC „Ausgänge schreiben“ einschalten und lesen
+> {0}: output {1} not written – switch on “Write outputs” at the PC and start reading
+
+@ {0} {1} (SPS-Wert {2})
+> {0} {1} (PLC value {2})
+
 @ Direkt ins Prozessabbild
 > Directly into the process image
 
@@ -4165,9 +4171,6 @@
 
 @ {0} {1}\nWert in {2} ({3} … {4}):
 > {0} {1}\nValue in {2} ({3} … {4}):
-
-@ {0} {1} (SPS-Wert {2})
-> {0} {1} (PLC value {2})
 
 @ {0}: nicht geschrieben – {1}
 > {0}: not written – {1}
@@ -4278,6 +4281,36 @@
 
 @ Bild nicht lesbar.
 > Image not readable.
+
+@ Ausgang setzen
+> Set output
+
+@ über Override
+> via override
+
+@ Gesetzt:
+> Set:
+
+@ Wert in der Prozessgröße
+> Value in the process unit
+
+@ Schreiben
+> Write
+
+@ Ausgang {0} auf {1} setzen?
+> Set output {0} to {1}?
+
+@ Override aufheben?
+> Release override?
+
+@ Am PC ist „Ausgänge schreiben“ ausgeschaltet.
+> “Write outputs” is switched off at the PC.
+
+@ Wert außerhalb des Messbereichs.
+> Value outside the measuring range.
+
+@ Nicht geschrieben.
+> Not written.
 
 @ Kein IO-Check geöffnet – am PC <b>Analyse › IO-Check</b> öffnen.
 > No IO check open – open <b>Analysis › IO check</b> on the PC.

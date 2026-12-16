@@ -4778,6 +4778,13 @@ free one).
   pixels (saves data volume) and saved in the photo folder of the test progress file on
   the PC; the thumbnails appear below the remark field (tap: large, **×**: remove). The
   test progress file must have been saved on the PC.
+* **✋ Set output** (red frame, below the value of a digital or analog output): only appears
+  with write permission and when **Write outputs** is switched on at the PC (see
+  `Setting outputs <io-ausgaenge_>`__). Digital output: **1** / **0**; analog output: value
+  in the process unit (e.g. *25* bar) and **Write**; with the override also **Release**. The
+  device asks before writing; writing is done by the PC using the method chosen there
+  (direct or via override), recorded in the event log with the login name. Outputs that have
+  been set show ✋ before the value.
 * **PDF** at the top right opens the acceptance protocol on the device.
 * The IO check window on the PC takes over and saves the changes; it must stay open for
   this.

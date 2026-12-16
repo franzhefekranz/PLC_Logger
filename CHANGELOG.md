@@ -14,6 +14,12 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- IO-Check auf dem **Smartphone/Tablet** (Webseite `/io`): Ausgänge setzen – Digitalausgang 1/0, Analogausgang in der
+  Prozessgröße, Override aufheben; nur mit Schreibrecht und eingeschaltetem *Ausgänge schreiben* am PC, mit Rückfrage
+  auf dem Gerät und Eintrag im Ereignisprotokoll unter dem Anmeldenamen.
+
 ## [3.30.0] – 2026-12-16
 
 ### Behoben

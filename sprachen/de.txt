@@ -4097,6 +4097,12 @@
 @ ■ Lesen stoppen
 > 
 
+@ {0}: Ausgang {1} nicht geschrieben – am PC „Ausgänge schreiben“ einschalten und lesen
+> 
+
+@ {0} {1} (SPS-Wert {2})
+> 
+
 @ Direkt ins Prozessabbild
 > 
 
@@ -4164,9 +4170,6 @@
 > 
 
 @ {0} {1}\nWert in {2} ({3} … {4}):
-> 
-
-@ {0} {1} (SPS-Wert {2})
 > 
 
 @ {0}: nicht geschrieben – {1}
@@ -4277,6 +4280,36 @@
 > 
 
 @ Bild nicht lesbar.
+> 
+
+@ Ausgang setzen
+> 
+
+@ über Override
+> 
+
+@ Gesetzt:
+> 
+
+@ Wert in der Prozessgröße
+> 
+
+@ Schreiben
+> 
+
+@ Ausgang {0} auf {1} setzen?
+> 
+
+@ Override aufheben?
+> 
+
+@ Am PC ist „Ausgänge schreiben“ ausgeschaltet.
+> 
+
+@ Wert außerhalb des Messbereichs.
+> 
+
+@ Nicht geschrieben.
 > 
 
 @ Kein IO-Check geöffnet – am PC <b>Analyse › IO-Check</b> öffnen.

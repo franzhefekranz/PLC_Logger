@@ -1468,6 +1468,11 @@ class IoWebBridge:
         self.commands = queue.Queue()
         self.watch = {}                       # Signal-Index -> Zeitpunkt der letzten Auswahl auf einer Webseite
         self.photo_dir = ""                   # Fotoordner des Prüfstands ("" = noch nicht gespeichert)
+        self.outputs = {"on": False, "way": "direkt"}   # Ausgänge schreiben: Freigabe am PC und Weg (direkt/override)
+
+    def set_outputs(self, on, way):
+        """Freigabe „Ausgänge schreiben“ des Fensters und Weg (direkt/override) für die Webseite."""
+        self.outputs = {"on": bool(on), "way": way}
 
     def publish(self, signals, tracker, title, matrix):
         """Neue Signalliste veröffentlichen (Fenster-Thread): Signale, Tracker, Titel und Matrix als Indizes."""
@@ -1518,7 +1523,8 @@ class IoWebBridge:
         for s in sigs:
             v = None if math.isnan(s.value) else round(s.value, 4)
             dyn.append([s.status, v, s.error, round(now - s.changed, 1) if s.changed else -1, s.seen,
-                        s.checked_at, s.checker, s.remark, dict(s.points), list(s.photos), s.pulses])   # Kopien: der
+                        s.checked_at, s.checker, s.remark, dict(s.points), list(s.photos), s.pulses,
+                        s.forced])                                                     # Kopien: der
             # Fenster-Thread ändert sie evtl., während der Webserver die Antwort umwandelt
         changes = []
         if tracker is not None:
@@ -1527,7 +1533,8 @@ class IoWebBridge:
                 if i is not None:
                     changes.append([ch.seq, round(now - ch.ts, 1), i, ch.old, ch.new])
         out = {"active": True, "ver": version, "title": self.title, "user": user, "progress": progress(sigs),
-               "tol": tracker.tolerance if tracker else 1.0, "plcs": self.plc_state, "dyn": dyn, "changes": changes}
+               "tol": tracker.tolerance if tracker else 1.0, "plcs": self.plc_state, "dyn": dyn, "changes": changes,
+               "outw": self.outputs["on"], "way": self.outputs["way"]}
         if static is not None:
             out["static"] = static
         return out
@@ -1553,6 +1560,27 @@ class IoWebBridge:
             self.commands.put(("point", sig, pct, user))
         elif cmd == "remark":
             self.commands.put(("remark", sig, str(value.get("remark", ""))[:500], user))
+        elif cmd in ("out", "out_rel"):          # Ausgang setzen bzw. Override aufheben (Freigabe am PC nötig)
+            if not self.outputs["on"]:
+                return "outputs"
+            if sig.kind not in ("DO", "AO"):
+                return "kind"
+            if cmd == "out_rel":
+                self.commands.put(("out_rel", sig, None, user))
+            elif sig.kind == "DO":
+                v = value.get("v")
+                if v not in (0, 1, True, False):
+                    return "value"
+                self.commands.put(("out", sig, {"v": int(v)}, user))
+            else:
+                try:
+                    eng = float(value.get("eng"))
+                except (TypeError, ValueError):
+                    return "value"
+                lo, hi = sorted((sig.eng_min, sig.eng_max))
+                if not (math.isfinite(eng) and lo <= eng <= hi):
+                    return "range"
+                self.commands.put(("out", sig, {"eng": eng}, user))
         elif cmd == "photo_del":
             name = str(value.get("name", ""))
             if name not in sig.photos:

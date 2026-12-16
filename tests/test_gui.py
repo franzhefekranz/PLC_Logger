@@ -528,6 +528,14 @@ def test_iocheck_set_outputs(qt_log, tmp_path, monkeypatch):
         assert "25 bar (SPS-Wert 6912)" in answers[-1]
         settle()
         assert struct.unpack_from(">h", pa, 256)[0] == 6912
+        # vom Smartphone (Webseite): Rückfrage im Browser, Prüfer = Anmeldename
+        b = w.bridge
+        assert b.snapshot()["outw"] and b.snapshot()["dyn"][b.signals.index(do)][11] == "1"
+        assert b.command(b.version, "out", b.signals.index(do), {"v": 0}, "anna") == ""
+        assert b.command(b.version, "out", b.signals.index(ao), {"eng": 150}, "anna") == "range"
+        wait(400)
+        settle()
+        assert pa[4] & 1 == 0 and do.forced == "0"
         # Override-Baustein erzeugen -> Weg „über Override-DB“, Aufbau im Prüfstand
         src = w.make_override_source(str(tmp_path / "ov.scl"), "tia_scl", 100, 100)
         text = open(src, encoding="utf-8").read()
@@ -544,6 +552,7 @@ def test_iocheck_set_outputs(qt_log, tmp_path, monkeypatch):
         from plc_events import event_log_path
         log = open(event_log_path(conn), encoding="utf-8-sig").read()
         assert "IO-Check: Ausgang A4.0 Motor := 1 (direkt)" in log
+        assert "IO-Check: Ausgang A4.0 Motor := 0 (direkt)" in log and "anna" in log
         assert "IO-Check: Ausgang AW256 Ventil := 50 bar (SPS-Wert 13824) (Override-DB)" in log
         assert "Override von AW256 Ventil aufgehoben" in log
         dlg = d.OverrideDialog(w, w.plcs, w.out_opts)

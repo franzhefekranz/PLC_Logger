@@ -90,6 +90,12 @@ main{padding:8px}
 .pt button{padding:8px 4px;min-height:38px}
 .fault{color:var(--nan);font-weight:700}
 .wb{margin:8px 0 2px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;line-height:1.7}
+.out{margin:8px 0 2px;padding:8px 10px;border:2px solid #c62828;border-radius:8px}
+.out .rm{margin-top:6px}.out .rm button,.out .o1,.out .o0{background:#c62828;color:#fff;border-color:#c62828}
+.out .two{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
+.out .two button{font:inherit;font-weight:700;border-radius:8px;border:1px solid var(--line);padding:10px 4px;min-height:46px;
+ background:var(--bg);color:var(--fg)}
+.forced{color:#c62828;font-weight:700}
 .okm{color:#2e9d4b;font-weight:700}
 .muted{color:var(--mute);font-size:12.5px}
 .ph{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
@@ -131,7 +137,7 @@ var TOKEN=new URLSearchParams(location.search).get('token')||'';
 function api(u){return TOKEN?u+(u.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(TOKEN):u;}
 document.getElementById('pdf').href=api('api/io/protokoll.pdf');
 var SWAPS={},S=null,VER=-1,D=[],SEL=-1,TAB='list',lastSeq=-1,TOL=1,rowEl=[],cellEl=[],swapUntil=0,remarkDirty=false,
- lastSheet='',camFor=-1,UP=0,WR=true;
+ lastSheet='',camFor=-1,UP=0,WR=true,OUTW=false,WAY='direkt';
 var ST={offen:'{{J:offen}}',ok:'{{J:OK}}',fehler:'{{J:Fehler}}',uebersprungen:'{{J:übersprungen}}',wiederholen:'{{J:wiederholen}}'},
  MK={offen:'',ok:'✓',fehler:'✗',uebersprungen:'–',wiederholen:'↻'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -140,8 +146,8 @@ function isIn(i){var k=S.sig[i][5];return k=='DI'||k=='AI';}
 function lbl(i){return S.sig[i][1]||S.sig[i][0];}
 function scale(i,raw){var s=S.sig[i],sp=s[10]-s[9];if(raw==null||!sp)return null;return s[7]+(raw-s[9])*(s[8]-s[7])/sp;}
 function fmt(x){if(x==null)return '–';var a=Math.abs(x);return a>=1000?x.toFixed(0):a>=100?x.toFixed(1):a>=10?x.toFixed(2):x.toFixed(3);}
-function vtext(i){var d=D[i];if(d[1]==null)return d[2]?'⚠':'–';if(bin(i))return d[1]?'1':'0';
- var u=S.sig[i][6];return fmt(scale(i,d[1]))+(u?' '+u:'');}
+function vtext(i){var d=D[i],m=d[11]?'✋ ':'';if(d[1]==null)return m+(d[2]?'⚠':'–');if(bin(i))return m+(d[1]?'1':'0');
+ var u=S.sig[i][6];return m+fmt(scale(i,d[1]))+(u?' '+u:'');}
 function ledcls(i){var d=D[i];if(bin(i)){if(d[1]==null)return d[2]?'led nan':'led';return d[1]?(isIn(i)?'led in':'led out'):'led';}
  return d[1]==null&&d[2]?'led nan':'led an';}
 function target(i,p){var s=S.sig[i];return s[7]+(s[8]-s[7])*p/100;}
@@ -174,7 +180,7 @@ function filter(){if(!S)return;var q=document.getElementById('q').value.toLowerC
 
 function update(){
  var now=Date.now();S.sig.forEach(function(_s,i){var d=D[i];if(!d)return;var fl=d[3]>=0&&d[3]<1.5,
-  k=d[0]+'|'+d[1]+'|'+d[2]+'|'+fl+'|'+(SEL==i)+'|'+d[4];var r=rowEl[i];
+  k=d[0]+'|'+d[1]+'|'+d[2]+'|'+fl+'|'+(SEL==i)+'|'+d[4]+'|'+d[11];var r=rowEl[i];
   if(r.k!==k){r.k=k;r.e.className='r st-'+d[0]+(SEL==i?' sel':'')+(fl?' fl':'');r.led.className=ledcls(i);
    r.v.textContent=vtext(i);r.st.textContent=MK[d[0]];r.st.className='st '+d[0];}
   var c=cellEl[i];if(c){var kc=k;if(c.k!==kc){c.k=kc;c.e.className='cell st-'+d[0]+(d[0]=='offen'&&(d[4]&1)?' seen':'')+(fl?' fl':'')+(SEL==i?' sel':'');
@@ -209,6 +215,7 @@ function sheet(){var sh=document.getElementById('sheet');if(SEL<0||!S||!S.sig[SE
    (got==null?(inTol(SEL,p,eng)?'<i class="muted">{{J:in Toleranz …}}</i>':''):fmt(got)+u)+'</span><span>'+(got==null?'':(inTol(SEL,p,got)?'✓':'✗'))+
    '</span>'+(WR?'<button onclick="cmd(\'point\',{pct:'+p+'})">{{J:Übernehmen}}</button>':'<span></span>')+'</div>';});
   if(WR)h+='<div class="muted" style="margin-top:6px">'+'{{J:Wert 1 s lang in Toleranz (±{0} %) → Messpunkt wird automatisch übernommen.}}'.replace('{0}',TOL)+'</div>';}
+ h+=outBox(s,d);
  if(WR)h+='<div class="btns"><button class="ok" onclick="setst(\'ok\')">✓ {{J:OK}}</button><button class="fehler" onclick="setst(\'fehler\')">✗ {{J:Fehler}}</button>'+
   '<button onclick="setst(\'uebersprungen\')">– {{J:Übersprungen}}</button><button onclick="setst(\'wiederholen\')">↻ {{J:Wiederholen}}</button>'+
   '<button onclick="setst(\'offen\')">↺ {{J:Zurück}}</button></div>';
@@ -220,7 +227,7 @@ function sheet(){var sh=document.getElementById('sheet');if(SEL<0||!S||!S.sig[SE
   return '<div class="th"><img src="'+esc(u)+'" alt="" onclick="window.open(this.src)">'+(WR?'<button onclick="delPhoto(\''+esc(n)+'\')" aria-label="{{J:Foto entfernen}}">×</button>':'')+'</div>';}).join('')+
   (WR?'<button class="add" onclick="shoot(1)">📷 {{J:Foto}}</button><button class="add" onclick="shoot(0)">🖼 {{J:Bild wählen}}</button>':'')+
   (UP?'<span class="muted">{{J:Foto wird gesendet …}}</span>':'')+'</div>';
- var active=document.activeElement&&document.activeElement.id=='rmk';
+ var active=document.activeElement&&(document.activeElement.id=='rmk'||document.activeElement.id=='aov');
  if(!active&&h!==lastSheet){lastSheet=h;document.getElementById('sh').innerHTML=h;}
  sh.style.display='block';document.body.style.setProperty('--sheet',sh.offsetHeight+'px');}
 
@@ -244,9 +251,27 @@ function pick(i){SEL=i;remarkDirty=false;contCheck();if(i>=0&&rowEl[i]&&TAB=='li
  update();sheet();}
 function setst(st){var extra={status:st};if(st=='fehler'){var r=prompt('{{J:Bemerkung (z. B. Verdrahtung, Sensor defekt):}}',(D[SEL]||[])[7]||'');
  if(r===null)return;extra.remark=r;}cmd('status',extra);}
+// Ausgang setzen (nur mit Schreibrecht und Freigabe „Ausgänge schreiben“ am PC); Rückfrage hier, Protokoll am PC
+function outBox(s,d){if(!WR||!OUTW||(s[5]!='DO'&&s[5]!='AO'))return '';
+ var h='<div class="out"><b>✋ {{J:Ausgang setzen}}</b> <span class="muted">('+(WAY=='override'?'{{J:über Override}}':'{{J:direkt}}')+')</span>';
+ if(d[11])h+='<div class="forced">{{J:Gesetzt:}} '+esc(d[11])+'</div>';
+ if(s[5]=='DO')h+='<div class="two"><button class="o1" onclick="outSet(1)">1</button><button class="o0" onclick="outSet(0)">0</button>'+
+  (WAY=='override'&&d[11]?'<button onclick="outRel()">{{J:Aufheben}}</button>':'<span></span>')+'</div>';
+ else{var lo=Math.min(s[7],s[8]),hi=Math.max(s[7],s[8]),u=s[6]?' '+esc(s[6]):'';
+  h+='<div class="muted">{{J:Wert in der Prozessgröße}} ('+fmt(lo)+' … '+fmt(hi)+u+')</div><div class="rm"><input id="aov" type="number" inputmode="decimal" step="any" min="'+lo+'" max="'+hi+'">'+
+   '<button onclick="outSet(null)">{{J:Schreiben}}</button>'+(WAY=='override'&&d[11]?'<button onclick="outRel()">{{J:Aufheben}}</button>':'')+'</div>';}
+ return h+'</div>';}
+function outSet(v){var s=S.sig[SEL],extra,txt;
+ if(v===null){var e=document.getElementById('aov'),x=parseFloat(String(e.value).replace(',','.'));
+  if(isNaN(x)){e.focus();return;}extra={eng:x};txt=x+(s[6]?' '+s[6]:'');}else{extra={v:v};txt=String(v);}
+ if(!confirm('{{J:Ausgang {0} auf {1} setzen?}}'.replace('{0}',s[0]+(s[1]?' ('+s[1]+')':'')).replace('{1}',txt)+'\n\n{{J:Achtung: Antriebe und Ventile können sich bewegen!}}'))return;
+ cmd('out',extra);}
+function outRel(){if(confirm('{{J:Override aufheben?}}'))cmd('out_rel',{});}
 function cmd(c,extra){if(SEL<0)return;var body={ver:VER,cmd:c,i:SEL};for(var k in extra)body[k]=extra[k];
  fetch(api('api/io/cmd'),{method:'POST',headers:{'Content-Type':'application/json','X-Token':TOKEN},body:JSON.stringify(body)})
- .then(function(r){if(r.status==409)VER=-1;if(r.status==401)location.href='login';if(r.status==403){WR=false;sheet();}});}
+ .then(function(r){if(r.status==409)VER=-1;if(r.status==401)location.href='login';if(r.status==403){WR=false;sheet();}
+  if(r.status==400&&(c=='out'||c=='out_rel'))r.json().then(function(j){alert(j.error=='outputs'?'{{J:Am PC ist „Ausgänge schreiben“ ausgeschaltet.}}':
+   j.error=='range'?'{{J:Wert außerhalb des Messbereichs.}}':'{{J:Nicht geschrieben.}}');}).catch(function(){});});}
 
 // Signalton bei vollständigem Impuls des gewählten Signals (Zähler d[10] vom Server); ein/aus wird im Browser gemerkt
 // TONE: 0 = aus, 1 = bei richtigem Wechsel (🔔), 2 = Dauerton bei 1 wie ein Durchgangsprüfer (🔊)
@@ -269,7 +294,7 @@ function pulseCheck(){if(SEL<0||!D[SEL])return;var n=D[SEL][10]||0,k=S?S.sig[SEL
  if(PULSE.k===k&&n>PULSE.n&&TONE==1)beep();PULSE={k:k,n:n};contCheck();}
 function poll(){fetch(api('api/io?ver='+VER+'&sel='+SEL),{cache:'no-store'}).then(function(r){if(r.status==401){location.href='login';throw 0;}return r.json();})
  .then(function(j){if(!j.active){document.getElementById('rows').innerHTML='<div class="msg">{{J:Kein IO-Check geöffnet – am PC <b>Analyse › IO-Check</b> öffnen.}}</div>';VER=-1;S=null;return;}
-  if(j.static){S=j.static;VER=j.ver;D=j.dyn;build();}D=j.dyn;TOL=j.tol;WR=j.write!==false;
+  if(j.static){S=j.static;VER=j.ver;D=j.dyn;build();}D=j.dyn;TOL=j.tol;WR=j.write!==false;OUTW=!!j.outw;WAY=j.way||'direkt';
   document.getElementById('title').textContent=j.title+(j.user?' · '+j.user:'');
   var p=j.progress,done=p.ok+p.fehler+p.uebersprungen;document.getElementById('barv').style.width=(100*done/Math.max(1,p.gesamt))+'%';
   document.getElementById('bart').textContent='{{J:{0} / {1} geprüft · {2} OK · {3} Fehler}}'.replace('{0}',done).replace('{1}',p.gesamt).replace('{2}',p.ok).replace('{3}',p.fehler);

@@ -2201,6 +2201,7 @@ class IoCheckWindow(QMainWindow):
         self.chk_hw.setChecked(bool(proj.options.get("hw_watch", True)))
         opts = proj.options.get("ausgaenge")
         self.out_opts = dict(opts) if isinstance(opts, dict) else {}
+        self._publish_outputs()
         self.dirty = False
         self._rebuild()
         self._remember(path)
@@ -2735,10 +2736,42 @@ class IoCheckWindow(QMainWindow):
     def _set_out_opt(self, **changes):
         """Einstellung zum Setzen der Ausgänge ändern (wird im Prüfstand gespeichert)."""
         self.out_opts.update(changes)
+        self._publish_outputs()
         self._mark_dirty()
+
+    def _publish_outputs(self):
+        """Freigabe und Weg an die Webseite (Smartphone) melden."""
+        bridge = getattr(self, "bridge", None)
+        if bridge is not None and hasattr(self, "chk_write"):
+            bridge.set_outputs(self.chk_write.isChecked(), self._out_way())
+
+    def _web_write(self, sig, value, user):
+        """Ausgang von der Webseite setzen (die Rückfrage hat die Webseite gestellt): wie am PC, Prüfer = Anmeldename."""
+        from plc_treiber.base import parse_write_value
+        if not self.chk_write.isChecked() or not self.readers:
+            self.statusBar().showMessage(tr("{0}: Ausgang {1} nicht geschrieben – am PC „Ausgänge schreiben“ "
+                                            "einschalten und lesen").format(user, sig.address), 8000)
+            return
+        if "v" in value:
+            raw, demo, shown = (1 if value["v"] else 0), float(bool(value["v"])), str(int(bool(value["v"])))
+        else:
+            eng = value["eng"]
+            try:
+                raw = parse_write_value(str(io.unscale(sig, eng)), sig.dtype if sig.dtype != "BOOL" else "INT")
+            except ValueError as e:
+                self.statusBar().showMessage(f"{user}: {sig.address}: {e}", 8000)
+                return
+            demo = float(raw)
+            shown = tr("{0} {1} (SPS-Wert {2})").format(f"{eng:g}", sig.unit, raw).replace("  ", " ")
+        steps = self._steps(sig, raw)
+        if isinstance(steps, str):
+            self.statusBar().showMessage(f"{user}: {steps}", 8000)
+            return
+        self._submit([(sig, steps, demo, f"{sig.address} {sig.symbol}".strip(), shown)], user=user)
 
     def _write_toggled(self, on):
         """Freigabe ein/aus; beim Ausschalten werden gesetzte Overrides aufgehoben."""
+        self._publish_outputs()
         self.chk_write.setStyleSheet("QCheckBox { color: #c62828; font-weight: bold; }" if on else "")
         if not on and any(s.forced for s in self.all_signals) and self.readers:
             self.release_outputs()
@@ -2883,8 +2916,9 @@ class IoCheckWindow(QMainWindow):
         box.setDefaultButton(QMessageBox.StandardButton.No)
         return box.exec() == QMessageBox.StandardButton.Yes
 
-    def _submit(self, jobs):
-        """Schreibaufträge [(Signal, Schritte, Demo-Wert, Text, Wert-Text)] an die Lese-Threads geben."""
+    def _submit(self, jobs, user=None):
+        """Schreibaufträge [(Signal, Schritte, Demo-Wert, Text, Wert-Text)] an die Lese-Threads geben; ``user``: Prüfer
+        auf der Webseite (sonst der angemeldete Windows-/Linux-Benutzer)."""
         missing = []
         for sig, steps, demo_value, text, shown in jobs:
             r = self._reader_for(self._plc_index(sig))
@@ -2892,7 +2926,7 @@ class IoCheckWindow(QMainWindow):
                 missing.append(sig.address)
                 continue
             self._write_no += 1
-            self.pending_writes[self._write_no] = (sig, text, shown)
+            self.pending_writes[self._write_no] = (sig, text, shown, user)
             r.submit(self._write_no, sig, steps, demo_value)
         if missing:
             self.statusBar().showMessage(tr("Keine Verbindung zur Steuerung von {0} – zuerst „Lesen starten“.").format(
@@ -2945,7 +2979,7 @@ class IoCheckWindow(QMainWindow):
         if self._confirm_write([f"{sig.address}  {sig.symbol}  :=  {shown}"]):
             self._submit([(sig, steps, float(raw), f"{sig.address} {sig.symbol}".strip(), shown)])
 
-    def release_outputs(self, sigs=None):
+    def release_outputs(self, sigs=None, user=None):
         """Overrides aufheben (Freigabe 0): die übergebenen Signale oder alle Ausgänge im Override-DB."""
         if self._out_way() != "override":
             for s in (sigs if sigs is not None else self.all_signals):
@@ -2961,16 +2995,17 @@ class IoCheckWindow(QMainWindow):
                 seen.add(key)
                 jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
         if jobs:
-            self._submit(jobs)
+            self._submit(jobs, user=user)
 
     def _written(self, token, error):
         """Ergebnis eines Schreibauftrags: Signal kennzeichnen, Statusleiste, Ereignisprotokoll."""
         info = self.pending_writes.pop(token, None)
         if info is None:
             return
-        sig, text, shown = info
+        sig, text, shown, user = info
         if error:
-            self.statusBar().showMessage(tr("{0}: nicht geschrieben – {1}").format(text, error), 10000)
+            self.statusBar().showMessage((f"{user}: " if user else "") + tr("{0}: nicht geschrieben – {1}").format(
+                text, error), 10000)
             return
         way = "Override-DB" if self._out_way() == "override" else tr("direkt")
         if shown:
@@ -2979,12 +3014,12 @@ class IoCheckWindow(QMainWindow):
         else:
             sig.forced = ""
             msg = tr("IO-Check: Override von {0} aufgehoben").format(text)
-        self.statusBar().showMessage(msg, 8000)
+        self.statusBar().showMessage(f"{user}: {msg}" if user else msg, 8000)
         self.model.refresh_rows([sig])
         self.matrix.update()
         try:
             from plc_events import EventLog, event_log_path
-            EventLog(event_log_path(self._conn())).note(msg, user=io.user_name())
+            EventLog(event_log_path(self._conn())).note(msg, user=user or io.user_name())
         except Exception as e:
             self.statusBar().showMessage(msg + "  " + tr("(Ereignisprotokoll: {0})").format(e), 8000)
 
@@ -3124,6 +3159,12 @@ class IoCheckWindow(QMainWindow):
                     continue
             elif cmd == "photo_del":
                 io.remove_photo(sig, io.photo_dir(self.project.path), value)
+            elif cmd == "out":
+                self._web_write(sig, value, user)
+                continue
+            elif cmd == "out_rel":
+                self.release_outputs([sig], user=user)
+                continue
             out.append(sig)
             self.statusBar().showMessage(tr("{0}: {1} – {2}").format(user, sig.label, tr(io.STATUS[sig.status])), 5000)
         if out:

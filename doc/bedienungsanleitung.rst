@@ -4905,6 +4905,13 @@ Port belegt, der nächste freie).
   verkleinert (spart Datenvolumen) und im Fotoordner des Prüfstands am PC gespeichert;
   die Vorschaubilder erscheinen unter dem Bemerkungsfeld (Antippen: groß, **×**: entfernen).
   Der Prüfstand muss am PC gespeichert sein.
+* **✋ Ausgang setzen** (rot umrandet, unter dem Wert eines Digital- oder Analogausgangs):
+  erscheint nur mit Schreibrecht und wenn am PC **Ausgänge schreiben** eingeschaltet ist
+  (siehe `Ausgänge setzen <io-ausgaenge_>`__). Digitalausgang: **1** / **0**; Analogausgang:
+  Wert in der Prozessgröße (z. B. *25* bar) und **Schreiben**; beim Override zusätzlich
+  **Aufheben**. Vor dem Schreiben fragt das Gerät nach; geschrieben wird am PC auf dem dort
+  gewählten Weg (direkt oder über Override), im Ereignisprotokoll mit dem Anmeldenamen.
+  Gesetzte Ausgänge zeigen ✋ vor dem Wert.
 * **PDF** oben rechts öffnet das Abnahmeprotokoll auf dem Gerät.
 * Die Änderungen übernimmt das IO-Check-Fenster am PC und speichert sie; es muss dafür
   geöffnet bleiben.
