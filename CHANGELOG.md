@@ -14,6 +14,10 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+### Build
+
+- Release-Text mit Links auf die beiden PDF-Anleitungen (auf der Release-Seite sonst erst unter „Show all assets“).
+
 ## [3.29.0] – 2026-12-16
 
 ### Neu

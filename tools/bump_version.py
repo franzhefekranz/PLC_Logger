@@ -98,6 +98,16 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
 
+def downloads(version, repo=None):
+    """Abschnitt mit Links auf die Anleitungen (PDF) im Release – auf der Release-Seite stehen die Dateien sonst erst
+    unter „Show all … assets“."""
+    repo = repo or os.environ.get("GITHUB_REPOSITORY") or "franzhefekranz/PLC_Logger"
+    base = f"https://github.com/{repo}/releases/download/v{version}"
+    return ("\n\n### Anleitung / Manual\n\n"
+            f"- [Bedienungsanleitung (deutsch, PDF)]({base}/PLC_Datenlogger_Bedienungsanleitung_{version}.pdf)\n"
+            f"- [User manual (English, PDF)]({base}/PLC_Datenlogger_User_Manual_{version}.pdf)")
+
+
 def main(argv):
     """Befehlszeile auswerten:
 
@@ -112,7 +122,7 @@ def main(argv):
         notes = section(read(CHANGELOG), version)
         if notes is None:
             sys.exit(f"FEHLER: kein Abschnitt [{version}] in CHANGELOG.md.")
-        print(notes or f"Version {version}")
+        print((notes or f"Version {version}") + downloads(version))
         return 0
     if "--check-tag" in argv:
         if len(argv) <= argv.index("--check-tag") + 1:
