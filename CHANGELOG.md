@@ -26,10 +26,13 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 - IO-Check: Digitalausgänge auch per **Rechtsklick in der Matrix** setzen; gesetzte Ausgänge tragen dort ✋.
 
-### Build
+### Geändert
 
 - Anleitung und erzeugte Override-Quelle: Der Override wirkt nur, wenn OB1 das gesamte Prozessabbild der Ausgänge
   schreibt (keine Teilprozessabbilder in anderen OBs, keine Peripheriezugriffe).
+
+### Build
+
 - Release-Text mit Links auf die beiden PDF-Anleitungen (auf der Release-Seite sonst erst unter „Show all assets“).
 
 ## [3.29.0] – 2026-12-16
