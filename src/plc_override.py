@@ -379,3 +379,97 @@ def logix_source(signals, addresses, fmt="logix_l5x", name=LOGIX_NAME, stamp=Non
     out += ["</STContent>", "</Routine>", "</Routines>", "</Program>", "</Programs>", "</Controller>",
             "</RSLogix5000Content>", ""]
     return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Beckhoff TwinCAT (Treiber ads): globale Variablenliste und Programm in Structured Text
+# ---------------------------------------------------------------------------------------------------------------------
+# Ausgang Nummer k:  Freigabe GVL_IoOverride.aEn[k] (BOOL), Wert aDO[k] (BOOL) bzw. aAV[k] (LREAL, beim Zuweisen in den
+# Typ des Ausgangs gewandelt). Das Programm P_IoOverride am Ende der Task aufrufen (nach MAIN).
+TC_FORMATS = {"tc3_files": N_("TwinCAT 3: GVL und Programm (TcGVL/TcPOU)"), "tc_st": N_("Structured Text für TwinCAT")}
+TC_EXTENSIONS = {"tc3_files": ".TcPOU", "tc_st": ".st"}
+TC_GVL, TC_PRG = "GVL_IoOverride", "P_IoOverride"
+_TC_REAL = ("REAL", "LREAL")
+
+
+def _tc_refs(k, gvl=TC_GVL):
+    return f"{gvl}.aEn[{k}]", f"{gvl}.aDO[{k}]", f"{gvl}.aAV[{k}]"
+
+
+def tc_steps(sig, value, addresses, gvl=TC_GVL):
+    """Schreibschritte über die Override-Variablen: erst der Wert, dann die Freigabe. None, wenn der Ausgang fehlt."""
+    a = (sig.address or "").strip()
+    if a not in addresses:
+        return None
+    en, do, av = _tc_refs(addresses.index(a), gvl)
+    val = (do, "BOOL", 1 if value else 0) if sig.binary else (av, "LREAL", float(value))
+    return [val, (en, "BOOL", 1)]
+
+
+def tc_release_steps(sig, addresses, gvl=TC_GVL):
+    """Schreibschritt zum Aufheben des Overrides (Freigabe FALSE) oder None."""
+    a = (sig.address or "").strip()
+    return None if a not in addresses else [(_tc_refs(addresses.index(a), gvl)[0], "BOOL", 0)]
+
+
+def _tc_value(sig, av):
+    """Analogwert (LREAL) in den Typ des Ausgangs wandeln: LREAL_TO_INT(...) usw."""
+    t = (getattr(sig, "dtype", "") or "INT").upper()
+    if t == "LREAL":
+        return av
+    return f"LREAL_TO_{t}({av})" if t in TYPE_SIZE or t == "REAL" else f"LREAL_TO_INT({av})"
+
+
+def tc_parts(signals, addresses):
+    """(Deklaration der GVL, Deklaration des Programms, Rumpf des Programms) als Text."""
+    by_addr = {}
+    for s in signals:
+        by_addr.setdefault((s.address or "").strip(), s)
+    n = max(1, len(addresses))
+    gvl = "\n".join([
+        "{attribute 'qualified_only'}",
+        "// Override der Ausgaenge fuer den IO-Check (PLC Datenlogger): je Ausgang Freigabe und Wert",
+        "VAR_GLOBAL",
+        f"    aEn : ARRAY[0..{n - 1}] OF BOOL;     // Freigabe je Ausgang",
+        f"    aDO : ARRAY[0..{n - 1}] OF BOOL;     // Wert der Digitalausgaenge",
+        f"    aAV : ARRAY[0..{n - 1}] OF LREAL;    // Wert der Analogausgaenge",
+        "END_VAR"])
+    decl = "\n".join([
+        f"PROGRAM {TC_PRG}",
+        "// Am ENDE der Task aufrufen (nach MAIN), damit die freigegebenen Ausgaenge ueberschrieben werden.",
+        "// Nur zur Inbetriebnahme! Nach Aenderungen der IO-Liste neu erzeugen.",
+        "VAR", "END_VAR"])
+    body = []
+    for k, a in enumerate(addresses):
+        sig = by_addr.get(a)
+        en, do, av = _tc_refs(k)
+        src = do if (sig is None or sig.binary) else _tc_value(sig, av)
+        note = _st_comment(" ".join(x for x in ((sig.symbol, sig.comment) if sig else ()) if x))
+        target = io.driver_address(a, "ads")            # absolute Adressen als %QX4.0 / %QW4
+        body.append(f"IF {en} THEN {target} := {src}; END_IF" + (f"   // {note}" if note else ""))
+    if not addresses:
+        body.append(";")
+    return gvl, decl, "\n".join(body)
+
+
+def tc_source(signals, addresses, fmt="tc3_files", guid=None):
+    """TwinCAT-Override: für ``tc3_files`` {Dateiname: Inhalt} mit P_IoOverride.TcPOU und GVL_IoOverride.TcGVL (in
+    TwinCAT 3 mit *Hinzufügen › Vorhandenes Element* aufnehmen), für ``tc_st`` {Name.st: Text} zum Einfügen."""
+    import uuid
+    if fmt not in TC_FORMATS:
+        raise ValueError(fmt)
+    gvl, decl, body = tc_parts(signals, addresses)
+    if fmt == "tc_st":
+        return {f"{TC_PRG}.st": f"(* {TC_GVL}: globale Variablenliste *)\n{gvl}\n\n(* {TC_PRG} *)\n{decl}\n\n"
+                                f"(* Rumpf *)\n{body}\n"}
+    guid = guid or (lambda: "{" + str(uuid.uuid4()) + "}")
+
+    def cdata(t):
+        return "<![CDATA[" + t.replace("]]>", "]] >") + "]]>"
+    head = '<?xml version="1.0" encoding="utf-8"?>\n<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">\n'
+    gvl_xml = (head + f'  <GVL Name="{TC_GVL}" Id="{guid()}">\n    <Declaration>{cdata(gvl)}</Declaration>\n'
+               "  </GVL>\n</TcPlcObject>\n")
+    pou_xml = (head + f'  <POU Name="{TC_PRG}" Id="{guid()}" SpecialFunc="None">\n'
+               f"    <Declaration>{cdata(decl)}</Declaration>\n    <Implementation>\n"
+               f"      <ST>{cdata(body)}</ST>\n    </Implementation>\n  </POU>\n</TcPlcObject>\n")
+    return {f"{TC_PRG}.TcPOU": pou_xml, f"{TC_GVL}.TcGVL": gvl_xml}

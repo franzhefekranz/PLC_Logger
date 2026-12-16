@@ -4618,13 +4618,17 @@ Ausgänge setzen
 Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Aktoren
 (Schütze, Ventile, Stellglieder) zu prüfen – mit den Treibern ``s7`` (snap7) und ``tia``
 (S7-1200/1500; geschrieben wird über das Symbol ``QArea.<Symbol>``, ohne Symbol absolut)
-sowie ``clx`` (Allen-Bradley Logix; die Adresse ist der Tag des Ausgangs, z. B.
-``Local:2:O.Data.3`` – ein Bit wird mit *Read-Modify-Write* geschrieben, die übrigen Bits
-bleiben unberührt). Direkt geschrieben hält ein Logix-Ausgang, solange das Programm den
+sowie ``clx`` (Allen-Bradley Logix) und ``ads`` (Beckhoff TwinCAT). Bei ``clx`` ist die
+Adresse der Tag des Ausgangs, z. B. ``Local:2:O.Data.3``; ein Bit wird mit
+*Read-Modify-Write* geschrieben, die übrigen Bits bleiben unberührt. Direkt geschrieben hält ein Logix-Ausgang, solange das Programm den
 Tag nicht selbst beschreibt; im Programm-Modus nehmen die Ausgangsbaugruppen den dafür
 eingestellten Zustand an (meist aus), geschriebene Werte wirken dann nicht – auch nicht
 über den Override. Forcen wie in Studio 5000 ist nicht möglich (die Dienste dafür sind
-nicht offengelegt); bei laufendem Programm hilft der Override (siehe unten).
+nicht offengelegt); bei laufendem Programm hilft der Override (siehe unten). Ebenso
+``ads`` (Beckhoff TwinCAT; die Adresse ist das Symbol des Ausgangs, z. B. ``GVL_IO.bMotor``,
+oder ``%QX0.1``): Direkt geschrieben hält der Ausgang, solange das Programm die Variable
+nicht selbst beschreibt; ist die SPS gestoppt, aktualisiert die Task die Ausgänge nicht –
+geschriebene Werte kommen dann nicht an.
 
 * **Ausgänge schreiben** (Werkzeugleiste, beim Öffnen immer aus) gibt das Schreiben frei;
   eingeschaltet erscheint es rot. Geschrieben wird über die Verbindung zum Lesen, also erst
@@ -4703,6 +4707,17 @@ Routine ``IO_Override`` mit je Ausgang ``IF IO_Override_EN[..].b THEN <Ausgang> 
 END_IF;``. In Studio 5000: Rechtsklick auf das Programm der Haupt-Task › *Import Routine …*,
 die Tags dabei anlegen lassen, und die Routine **als letzte** per JSR aus der MainRoutine
 aufrufen. Analogwerte werden beim Zuweisen an INT-/DINT-Ausgänge gewandelt.
+
+**TwinCAT (Treiber ads):** Für eine TwinCAT-Steuerung bietet der Dialog **TwinCAT 3: GVL
+und Programm (TcGVL/TcPOU)** und **Structured Text für TwinCAT** (Text zum Einfügen, auch
+für TwinCAT 2). Erzeugt werden die globale Variablenliste ``GVL_IoOverride`` mit ``aEn``,
+``aDO`` (``ARRAY OF BOOL``: Freigabe, Digitalwert) und ``aAV`` (``ARRAY OF LREAL``,
+Analogwert) sowie das Programm ``P_IoOverride`` mit je Ausgang ``IF GVL_IoOverride.aEn[k]
+THEN <Ausgang> := …; END_IF``; Analogwerte werden mit ``LREAL_TO_INT`` usw. in den Typ des
+Ausgangs gewandelt. Beide Dateien landen im gewählten Ordner. In TwinCAT 3: Rechtsklick auf
+den Ordner im SPS-Projekt › *Hinzufügen › Vorhandenes Element …*, beide Dateien wählen, und
+``P_IoOverride();`` in **derselben Task nach MAIN** aufrufen (z. B. als letzte Zeile von
+MAIN). Der IO-Check schreibt dann symbolisch in ``GVL_IoOverride``.
 
 Der Aufbau des DB (Reihenfolge der Ausgänge, DB-Nummer) wird beim Erzeugen im Prüfstand
 gespeichert; der IO-Check schreibt genau dorthin. Kommen neue Ausgänge in die IO-Liste,
@@ -4971,8 +4986,9 @@ den Steuerungen. Schreiben können Steuerungen mit dem Treiber ``s7``
 Namen wie ``Anlage_DB.Sollwert`` oder ``QArea.Lampe``, auch in optimierten Bausteinen, oder
 absolute Adressen wie ``MW10``, ``A4.0``, ``DB5.DBW2`` – Datenbausteine dann nicht
 optimiert) sowie ``clx`` (Allen-Bradley Logix: Tag-Namen wie ``Sollwert``,
-``Program:Main.Hand`` oder ein Bit ``Local:2:O.Data.3``); beobachten lässt sich mit jedem
-Treiber.
+``Program:Main.Hand`` oder ein Bit ``Local:2:O.Data.3``) und ``ads`` (Beckhoff TwinCAT:
+Symbole wie ``MAIN.fSoll`` oder ``GVL_IO.bLampe``, ``%QX0.1``, ``%MW10``); beobachten lässt
+sich mit jedem Treiber.
 
 **Zeilen:** *Steuerung*, *Adresse* (z. B. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``,
 ``A4.0``, ``AW256``), *Typ* (wird aus ``MW``/``DBD`` … vorgeschlagen), *Messbereich*,

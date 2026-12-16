@@ -4496,13 +4496,18 @@ Setting outputs
 
 Digital and analog outputs can be set from the IO check to test actuators (contactors,
 valves, positioners) – with the drivers ``s7`` (snap7) and ``tia`` (S7-1200/1500; written
-via the symbol ``QArea.<symbol>``, without a symbol absolutely) and ``clx`` (Allen-Bradley
-Logix; the address is the tag of the output, e.g. ``Local:2:O.Data.3`` – a bit is written
-with *read-modify-write*, the other bits stay untouched). Written directly, a Logix output
+via the symbol ``QArea.<symbol>``, without a symbol absolutely), ``clx`` (Allen-Bradley
+Logix) and ``ads`` (Beckhoff TwinCAT). With ``clx`` the address is the tag of the output,
+e.g. ``Local:2:O.Data.3``; a bit is written with *read-modify-write*, the other bits stay
+untouched. Written directly, a Logix output
 holds as long as the program does not write the tag itself; in program mode the output
 modules take the state configured for it (usually off), so written values have no effect –
 not even via the override. Forcing as in Studio 5000 is not possible (the services for it
-are not published); with the program running the override helps (see below).
+are not published); with the program running the override helps (see below). Likewise
+``ads`` (Beckhoff TwinCAT; the address is the symbol of the output, e.g. ``GVL_IO.bMotor``,
+or ``%QX0.1``): written directly, the output holds as long as the program does not write
+the variable itself; when the PLC is stopped, the task does not update the outputs, so
+written values do not arrive.
 
 * **Write outputs** (toolbar, always off when opened) enables writing; when on it is shown
   in red. Writing uses the reading connection, so first **Start reading**.
@@ -4578,6 +4583,17 @@ digital value) and ``IO_Override_AV`` (REAL array, analog values) as well as the
 Studio 5000: right-click the program of the main task › *Import Routine …*, let it create
 the tags, and call the routine **last** with a JSR from the MainRoutine. Analog values are
 converted when assigned to INT/DINT outputs.
+
+**TwinCAT (driver ads):** for a TwinCAT controller the dialog offers **TwinCAT 3: GVL and
+program (TcGVL/TcPOU)** and **Structured Text for TwinCAT** (text to paste, also for
+TwinCAT 2). It creates the global variable list ``GVL_IoOverride`` with ``aEn``, ``aDO``
+(``ARRAY OF BOOL``: enable, digital value) and ``aAV`` (``ARRAY OF LREAL``, analog value) as
+well as the program ``P_IoOverride`` with ``IF GVL_IoOverride.aEn[k] THEN <output> := …;
+END_IF`` per output; analog values are converted to the type of the output with
+``LREAL_TO_INT`` etc. Both files are placed in the chosen folder. In TwinCAT 3: right-click
+the folder in the PLC project › *Add › Existing Item …*, select both files, and call
+``P_IoOverride();`` in **the same task after MAIN** (e.g. as the last line of MAIN). The IO
+check then writes symbolically into ``GVL_IoOverride``.
 
 The layout of the DB (order of the outputs, DB number) is saved with the test project when
 the block is generated; the IO check writes exactly there. If new outputs are added to the
@@ -4843,7 +4859,9 @@ button **Control table …** with the controllers. Controllers with the driver `
 such as ``Anlage_DB.Sollwert`` or ``QArea.Lamp``, also in optimized blocks, or absolute
 addresses such as ``MW10``, ``A4.0``, ``DB5.DBW2`` – data blocks then not optimized) can
 write, as well as ``clx`` (Allen-Bradley Logix: tag names such as ``Setpoint``,
-``Program:Main.Manual`` or a bit ``Local:2:O.Data.3``); monitoring works with every driver.
+``Program:Main.Manual`` or a bit ``Local:2:O.Data.3``) and ``ads`` (Beckhoff TwinCAT: symbols
+such as ``MAIN.fSetpoint`` or ``GVL_IO.bLamp``, ``%QX0.1``, ``%MW10``); monitoring works with
+every driver.
 
 **Rows:** *Controller*, *Address* (e.g. ``MW10``, ``DB5.DBX2.1``, ``DB5.DBD4``, ``A4.0``,
 ``AW256``), *Type* (suggested from ``MW``/``DBD`` …), *Measuring range*, *Comment*,

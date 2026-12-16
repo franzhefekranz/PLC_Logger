@@ -3629,6 +3629,12 @@
 @ {0} Foto(s) entfernen? Die Dateien werden gelöscht.
 > 
 
+@ Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte mit JSR aufrufen.
+> 
+
+@ TwinCAT: globale Variablenliste GVL_IoOverride (aEn/aDO/aAV) und Programm P_IoOverride. In TwinCAT 3 beide Dateien mit Hinzufügen › Vorhandenes Element … aufnehmen; P_IoOverride in derselben Task NACH MAIN aufrufen.
+> 
+
 @ Override-Baustein erzeugen
 > 
 
@@ -3645,9 +3651,6 @@
 > 
 
 @ FC-Nummer (Step 7):
-> 
-
-@ Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte mit JSR aufrufen.
 > 
 
 @ Override-Baustein speichern
@@ -3752,7 +3755,7 @@
 @ Ausgänge schreiben
 > 
 
-@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix).
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500), clx (Logix) und ads (TwinCAT).
 > 
 
 @ Ausgänge …
@@ -4136,7 +4139,7 @@
 @ Override aufheben ({0})
 > 
 
-@ {0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia) und Logix (clx) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
+@ {0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia), Logix (clx) und TwinCAT (ads) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
 > 
 
 @ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
@@ -5096,6 +5099,12 @@
 > 
 
 @ Structured Text für Studio 5000
+> 
+
+@ TwinCAT 3: GVL und Programm (TcGVL/TcPOU)
+> 
+
+@ Structured Text für TwinCAT
 > 
 
 # ---------------- plc_pid.py
@@ -6119,6 +6128,9 @@
 > 
 
 @ Antwort zu kurz
+> 
+
+@ Schreiben von {0} fehlgeschlagen: {1}
 > 
 
 @ Beckhoff TwinCAT (ADS)
@@ -7318,9 +7330,6 @@
 > 
 
 @ Bits schreiben braucht python-snap7 ab Version 3.
-> 
-
-@ Schreiben von {0} fehlgeschlagen: {1}
 > 
 
 @ Siemens S7 (PUT/GET, snap7)

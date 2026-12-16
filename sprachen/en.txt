@@ -3629,6 +3629,12 @@
 @ {0} Foto(s) entfernen? Die Dateien werden gelöscht.
 > Remove {0} photo(s)? The files will be deleted.
 
+@ Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte mit JSR aufrufen.
+> Logix: tags IO_Override_EN/_DO/_AV and routine IO_Override in Structured Text. Import the routine into the program of the main task (right-click the program › Import Routine …) and call it last with a JSR.
+
+@ TwinCAT: globale Variablenliste GVL_IoOverride (aEn/aDO/aAV) und Programm P_IoOverride. In TwinCAT 3 beide Dateien mit Hinzufügen › Vorhandenes Element … aufnehmen; P_IoOverride in derselben Task NACH MAIN aufrufen.
+> TwinCAT: global variable list GVL_IoOverride (aEn/aDO/aAV) and program P_IoOverride. In TwinCAT 3 add both files with Add › Existing Item …; call P_IoOverride in the same task AFTER MAIN.
+
 @ Override-Baustein erzeugen
 > Generate override block
 
@@ -3646,9 +3652,6 @@
 
 @ FC-Nummer (Step 7):
 > FC number (Step 7):
-
-@ Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte mit JSR aufrufen.
-> Logix: tags IO_Override_EN/_DO/_AV and routine IO_Override in Structured Text. Import the routine into the program of the main task (right-click the program › Import Routine …) and call it last with a JSR.
 
 @ Override-Baustein speichern
 > Save override block
@@ -3752,8 +3755,8 @@
 @ Ausgänge schreiben
 > Write outputs
 
-@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix).
-> Enable: set digital and analog outputs from the context menu of the signal list (each write is confirmed and recorded in the event log). Drivers s7 (snap7), tia (S7-1200/1500) and clx (Logix).
+@ Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll festgehalten). Treiber s7 (snap7), tia (S7-1200/1500), clx (Logix) und ads (TwinCAT).
+> Enable: set digital and analog outputs from the context menu of the signal list (each write is confirmed and recorded in the event log). Drivers s7 (snap7), tia (S7-1200/1500), clx (Logix) and ads (TwinCAT).
 
 @ Ausgänge …
 > Outputs …
@@ -4136,8 +4139,8 @@
 @ Override aufheben ({0})
 > Release override ({0})
 
-@ {0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia) und Logix (clx) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
-> {0}: an override only exists for Siemens S7 (drivers s7 and tia) and Logix (clx) – choose “Directly into the process image” under “Outputs …”
+@ {0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia), Logix (clx) und TwinCAT (ads) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
+> {0}: an override only exists for Siemens S7 (drivers s7 and tia), Logix (clx) and TwinCAT (ads) – choose “Directly into the process image” under “Outputs …”
 
 @ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
 > {0} is not in the override DB – generate the override block again and download it to the PLC
@@ -5097,6 +5100,12 @@
 
 @ Structured Text für Studio 5000
 > Structured Text for Studio 5000
+
+@ TwinCAT 3: GVL und Programm (TcGVL/TcPOU)
+> TwinCAT 3: GVL and program (TcGVL/TcPOU)
+
+@ Structured Text für TwinCAT
+> Structured Text for TwinCAT
 
 # ---------------- plc_pid.py
 
@@ -6120,6 +6129,9 @@
 
 @ Antwort zu kurz
 > Response too short
+
+@ Schreiben von {0} fehlgeschlagen: {1}
+> Writing {0} failed: {1}
 
 @ Beckhoff TwinCAT (ADS)
 > Beckhoff TwinCAT (ADS)
@@ -7319,9 +7331,6 @@
 
 @ Bits schreiben braucht python-snap7 ab Version 3.
 > Writing bits needs python-snap7 version 3 or later.
-
-@ Schreiben von {0} fehlgeschlagen: {1}
-> Writing {0} failed: {1}
 
 @ Siemens S7 (PUT/GET, snap7)
 > Siemens S7 (PUT/GET, snap7)

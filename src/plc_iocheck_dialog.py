@@ -1188,6 +1188,14 @@ class PhotoDialog(QDialog):
         self.fill()
 
 
+LOGIX_HINT = N_("Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das "
+                "Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte "
+                "mit JSR aufrufen.")
+TWINCAT_HINT = N_("TwinCAT: globale Variablenliste GVL_IoOverride (aEn/aDO/aAV) und Programm P_IoOverride. In TwinCAT 3 "
+                  "beide Dateien mit Hinzufügen › Vorhandenes Element … aufnehmen; P_IoOverride in derselben Task "
+                  "NACH MAIN aufrufen.")
+
+
 class OverrideDialog(QDialog):
     """Override-Baustein erzeugen: Steuerung, Quellformat, DB- und Bausteinnummer, Datei."""
 
@@ -1218,9 +1226,7 @@ class OverrideDialog(QDialog):
         self.sp_fc.setValue(int(opts.get("fc", 100)))
         self.sp_fc.setToolTip(tr("Step 7: Nummer der FC; im TIA Portal wird die Nummer automatisch vergeben"))
         f.addRow(tr("FC-Nummer (Step 7):"), self.sp_fc)
-        self.lbl_logix = QLabel(tr("Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. "
-                                   "Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › "
-                                   "Import Routine …) und als letzte mit JSR aufrufen."))
+        self.lbl_logix = QLabel(tr(LOGIX_HINT))
         self.lbl_logix.setWordWrap(True)
         f.addRow(self.lbl_logix)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
@@ -1231,11 +1237,14 @@ class OverrideDialog(QDialog):
         self._plc_changed()
 
     def _plc_changed(self, *_a):
-        """Formate passend zum Treiber der Steuerung: Logix (clx) L5X/ST, sonst SCL/AWL; DB/FC nur für Siemens."""
+        """Formate passend zum Treiber der Steuerung: Logix (clx) L5X/ST, TwinCAT (ads) TcPOU/ST, sonst SCL/AWL;
+        DB/FC nur für Siemens."""
         import plc_override as ov
         idx = self.cb_plc.currentIndex()
-        logix = 0 <= idx < len(self.plcs) and self.plcs[idx].driver == "clx"
-        formats = ov.LOGIX_FORMATS if logix else ov.FORMATS
+        drv = self.plcs[idx].driver if 0 <= idx < len(self.plcs) else ""
+        logix = drv in ("clx", "ads")
+        formats = {"clx": ov.LOGIX_FORMATS, "ads": ov.TC_FORMATS}.get(drv, ov.FORMATS)
+        self.lbl_logix.setText(tr(LOGIX_HINT if drv == "clx" else TWINCAT_HINT))
         self.cb_fmt.clear()
         for key, text in formats.items():
             self.cb_fmt.addItem(tr(text), key)
@@ -1249,11 +1258,12 @@ class OverrideDialog(QDialog):
         import plc_override as ov
         self.fmt = self.cb_fmt.currentData()
         self.db, self.fc, self.plc_idx = self.sp_db.value(), self.sp_fc.value(), self.cb_plc.currentIndex()
-        ext = {**ov.EXTENSIONS, **ov.LOGIX_EXTENSIONS}[self.fmt]
-        path, _f = plc_filedlg.save_name(self, tr("Override-Baustein speichern"), f"IO_Override{ext}",
+        ext = {**ov.EXTENSIONS, **ov.LOGIX_EXTENSIONS, **ov.TC_EXTENSIONS}[self.fmt]
+        default = f"{ov.TC_PRG}{ext}" if self.fmt in ov.TC_FORMATS else f"IO_Override{ext}"
+        path, _f = plc_filedlg.save_name(self, tr("Override-Baustein speichern"), default,
                                          tr("Quelle (*{0})").format(ext))
         if path:
-            if not path.lower().endswith(ext):
+            if not path.lower().endswith(ext.lower()):
                 path += ext
             self.path = path
             self.accept()
@@ -1415,7 +1425,7 @@ class IoCheckWindow(QMainWindow):
         self.chk_write = QCheckBox(tr("Ausgänge schreiben"))
         self.chk_write.setToolTip(tr("Freigabe: Digital- und Analogausgänge über das Kontextmenü der Signalliste "
                                      "setzen (jeder Schreibvorgang wird bestätigt und im Ereignisprotokoll "
-                                     "festgehalten). Treiber s7 (snap7), tia (S7-1200/1500) und clx (Logix)."))
+                                     "festgehalten). Treiber s7 (snap7), tia (S7-1200/1500), clx (Logix) und ads (TwinCAT)."))
         self.chk_write.toggled.connect(self._write_toggled)
         tb.addWidget(self.chk_write)
         self.act_outputs = act(tr("Ausgänge …"), lambda: None,
@@ -2841,22 +2851,29 @@ class IoCheckWindow(QMainWindow):
         plcs = self.plcs or [Plc(name="Demo", driver="s7")]
         return plcs[idx].driver if idx is not None and idx < len(plcs) else "s7"
 
-    def _logix_layout(self, idx):
-        """(Ausgangs-Tags, Name der Override-Tags) des gespeicherten Logix-Overrides der Steuerung ``idx``."""
+    # Override über Variablen statt DB: Logix (clx) und TwinCAT (ads) – Art des gespeicherten Aufbaus je Treiber
+    TAG_OVERRIDE = {"clx": "logix", "ads": "twincat"}
+
+    def _tag_layout(self, idx):
+        """(Ausgangsadressen, Name) des gespeicherten Variablen-Overrides (Logix/TwinCAT) der Steuerung ``idx``."""
         plcs = self.plcs or [Plc(name="Demo", driver="s7")]
         name = plcs[idx].name if idx is not None and idx < len(plcs) else ""
         info = (self.out_opts.get("aufbau") or {}).get(name)
-        if not isinstance(info, dict) or info.get("art") != "logix":
+        if not isinstance(info, dict) or info.get("art") != self.TAG_OVERRIDE.get(self._driver_id(idx)):
             return [], ""
-        return list(info.get("adressen") or []), info.get("name") or "IO_Override"
+        return list(info.get("adressen") or []), info.get("name") or ""
 
     def _release_steps(self, sig):
         """Schreibschritt zum Aufheben des Overrides eines Signals (nach Treiber) oder None."""
         import plc_override as ov
         idx = self._plc_index(sig)
-        if self._driver_id(idx) == "clx":
-            addresses, name = self._logix_layout(idx)
-            return ov.logix_release_steps(sig, addresses, name) if addresses else None
+        drv = self._driver_id(idx)
+        if drv in self.TAG_OVERRIDE:
+            addresses, name = self._tag_layout(idx)
+            if not addresses:
+                return None
+            return (ov.logix_release_steps(sig, addresses, name or ov.LOGIX_NAME) if drv == "clx"
+                    else ov.tc_release_steps(sig, addresses, name or ov.TC_GVL))
         db, entries, dbname = self._layout_for(idx)
         return ov.release_steps(sig, entries, db, dbname) if db else None
 
@@ -2879,12 +2896,17 @@ class IoCheckWindow(QMainWindow):
             return ov.direct_steps(sig, raw, self._driver_id(self._plc_index(sig)))
         idx = self._plc_index(sig)
         drv = self._driver_id(idx)
-        if drv not in ("s7", "tia", "clx"):
-            return tr("{0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia) und Logix (clx) – unter "
-                      "„Ausgänge …“ „Direkt ins Prozessabbild“ wählen").format(sig.address)
-        if drv == "clx":
-            addresses, name = self._logix_layout(idx)
-            steps = ov.logix_steps(sig, raw, addresses, name) if addresses else None
+        if drv not in ("s7", "tia", "clx", "ads"):
+            return tr("{0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia), Logix (clx) und TwinCAT (ads) – "
+                      "unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen").format(sig.address)
+        if drv in self.TAG_OVERRIDE:
+            addresses, name = self._tag_layout(idx)
+            if not addresses:
+                steps = None
+            elif drv == "clx":
+                steps = ov.logix_steps(sig, raw, addresses, name or ov.LOGIX_NAME)
+            else:
+                steps = ov.tc_steps(sig, raw, addresses, name or ov.TC_GVL)
         else:
             db, entries, dbname = self._layout_for(idx)
             steps = ov.override_steps(sig, raw, entries, db, dbname) if db else None
@@ -3049,6 +3071,8 @@ class IoCheckWindow(QMainWindow):
         fmt = fmt or self.out_opts.get("format", "tia_scl")
         if fmt in ov.LOGIX_FORMATS:
             return self._make_logix_override(path, fmt, plc_idx)
+        if fmt in ov.TC_FORMATS:
+            return self._make_twincat_override(path, fmt, plc_idx)
         db = int(db or self.out_opts.get("db", 100))
         fc = int(fc or self.out_opts.get("fc", 100))
         sigs = [s for s in self.all_signals if self._plc_index(s) == plc_idx]
@@ -3096,6 +3120,32 @@ class IoCheckWindow(QMainWindow):
         self.statusBar().showMessage(tr("Override-Baustein für {0} Ausgänge gespeichert: {1}").format(
             len(addresses), path), 10000)
         return path
+
+    def _make_twincat_override(self, path, fmt, plc_idx):
+        """Override für TwinCAT (Treiber ads): P_IoOverride.TcPOU und GVL_IoOverride.TcGVL im Ordner von ``path``
+        bzw. eine Textdatei mit beidem; Aufbau festhalten."""
+        import plc_override as ov
+        plcs = self.plcs or [Plc(name="Demo", driver="s7")]
+        sigs = [s for s in self.all_signals if self._plc_index(s) == plc_idx]
+        addresses = ov.logix_outputs(sigs)
+        files = ov.tc_source(sigs, addresses, fmt)
+        folder = os.path.dirname(os.path.abspath(path))
+        written = []
+        try:
+            for name, text in files.items():
+                target = path if fmt == "tc_st" else os.path.join(folder, name)
+                with open(target, "w", encoding="utf-8", newline="\r\n") as f:
+                    f.write(text)
+                written.append(target)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Override-Baustein"), tr("Speichern fehlgeschlagen: {0}").format(e))
+            return
+        layouts = dict(self.out_opts.get("aufbau") or {})
+        layouts[plcs[plc_idx].name] = {"art": "twincat", "name": ov.TC_GVL, "adressen": addresses}
+        self._set_out_opt(format=fmt, aufbau=layouts, weg="override")
+        self.statusBar().showMessage(tr("Override-Baustein für {0} Ausgänge gespeichert: {1}").format(
+            len(addresses), ", ".join(written)), 10000)
+        return written[0]
 
     def _tick(self):
         """Timer (150 ms): Meldungen der Lese-Threads verarbeiten (Status, Werte -> Tracker), Webbefehle übernehmen,

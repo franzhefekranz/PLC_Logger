@@ -32,7 +32,7 @@ AMS_PORT = 48898
 TCP_AMS, TCP_PORT_CLOSE, TCP_PORT_CONNECT = 0x0000, 0x0001, 0x1000
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 SYMBOL_UPLOAD_TIMEOUT_S = 30.0       # große Symboltabellen (mehrere MB) brauchen länger als das normale Zeitlimit
-CMD_READ, CMD_READWRITE, CMD_READSTATE = 2, 9, 4
+CMD_READ, CMD_WRITE, CMD_READWRITE, CMD_READSTATE = 2, 3, 9, 4
 IG_SYM_INFOBYNAMEEX, IG_SUMUP_READ = 0xF009, 0xF080
 IG_SYM_UPLOAD, IG_SYM_UPLOADINFO2 = 0xF00B, 0xF00F
 IG_SYM_VERSION = 0xF008              # Symbolversion (1 Byte), steigt bei jeder Änderung der Symboltabelle
@@ -240,6 +240,10 @@ class AdsClient:
         n = struct.unpack_from("<I", p, 4)[0]
         return p[8:8 + n]
 
+    def write(self, group, offset, data):
+        """ADS Write: ``data`` ab Indexgruppe/-offset schreiben."""
+        self.request(CMD_WRITE, struct.pack("<III", group, offset, len(data)) + bytes(data))
+
     def readwrite(self, group, offset, read_len, data):
         """ADS ReadWrite: Daten schreiben und Antwortdaten lesen (für Symbolinfo und Summenanfragen)."""
         p = self.request(CMD_READWRITE, struct.pack("<IIII", group, offset, read_len, len(data)) + data)
@@ -430,6 +434,37 @@ class AdsReader(Reader):
                     self.errors.pop(v.address, None)
         return out
 
+    def write(self, address, dtype, value):
+        """Wert schreiben (Steuertabelle, IO-Check): symbolisch (``GVL_IO.bMotor``, ``MAIN.fSoll``) über die beim
+        Lesen benutzte Auflösung in Indexgruppe/-offset, oder ``%QX0.1``/``%MW10``/``0x4020:16``. Ein Bit
+        (``%QX0.1``) geht über die Bit-Indexgruppe, die übrigen Bits bleiben unberührt."""
+        if self.client is None:
+            raise ConnectionError(tr("nicht verbunden"))
+        dtype = (dtype or "").upper()
+        if dtype not in ADS_TYPES:
+            raise ValueError(tr("Typ {0} wird nicht unterstützt").format(dtype))
+        size, fmt = ADS_TYPES[dtype]
+        kind = parse_address(address, dtype)
+        try:
+            if kind[0] == "sym":
+                g, o, sz, tname = self.client.symbol_info(kind[1])
+                if sz and sz != size:
+                    raise ValueError(tr("Typ passt nicht: in der Steuerung {0} ({1} Bytes), eingestellt {2}")
+                                     .format(tname, sz, dtype))
+            else:
+                g, o = kind[1], kind[2]
+            v = (1 if value else 0) if dtype == "BOOL" else (float(value) if dtype in ("REAL", "LREAL")
+                                                             else int(value))
+            try:
+                data = struct.pack(fmt, v)
+            except struct.error as e:
+                raise ValueError(str(e)) from None
+            self.client.write(g, o, data)
+        except AdsError as e:
+            raise RuntimeError(tr("Schreiben von {0} fehlgeschlagen: {1}").format(address, e)) from None
+        except OSError as e:
+            raise ConnectionError(str(e) or type(e).__name__) from None
+
     def close(self):
         """Verbindung schließen."""
         if self.client is not None:
@@ -460,6 +495,7 @@ def classify_symbol(name, tname, size):
 class AdsDriver(Driver):
     """Treiber „ads“ (siehe Modulbeschreibung)."""
     id = "ads"
+    can_write = True                     # Steuertabelle, IO-Check (siehe AdsReader.write)
     name = tr("Beckhoff TwinCAT (ADS)")
     description = tr("TwinCAT 2/3 über ADS (AMS/TCP), symbolisch oder Indexgruppe/-offset; Route erforderlich")
     params = [

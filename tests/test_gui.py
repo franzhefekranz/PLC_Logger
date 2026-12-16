@@ -574,7 +574,8 @@ def test_iocheck_override_logix(qt_log, tmp_path):
     conn = plc_common.default_connection()
     conn["csv_ordner"] = str(tmp_path)
     plcs = [plc_common.Plc(name="L83", driver="clx", params={"ip": "10.0.0.2"}),
-            plc_common.Plc(name="MB", driver="modbus", params={"ip": "10.0.0.3"})]
+            plc_common.Plc(name="MB", driver="modbus", params={"ip": "10.0.0.3"}),
+            plc_common.Plc(name="CX", driver="ads", params={"ip": "10.0.0.4"})]
     cfg = str(tmp_path / "k.json")
     plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=plcs)
     w = d.IoCheckWindow(config_path=cfg)
@@ -585,7 +586,9 @@ def test_iocheck_override_logix(qt_log, tmp_path):
         ao.kind, ao.dtype, ao.plc = "AO", "REAL", "L83"
         mb = io.new_signal("00017", symbol="Lampe")
         mb.kind, mb.dtype, mb.plc = "DO", "BOOL", "MB"
-        w.project.signals = [do, ao, mb]
+        tc = io.new_signal("GVL_IO.nVentil", symbol="Ventil TwinCAT")
+        tc.kind, tc.dtype, tc.plc = "AO", "INT", "CX"
+        w.project.signals = [do, ao, mb, tc]
         w._rebuild()
         from PySide6.QtWidgets import QMenu
         menu = QMenu(w)                                   # Rechtsklick in der Matrix: Ausgang setzen
@@ -601,6 +604,8 @@ def test_iocheck_override_logix(qt_log, tmp_path):
         assert dlg.cb_fmt.itemData(0) == "logix_l5x" and not dlg.sp_db.isEnabled()
         dlg.cb_plc.setCurrentIndex(1)
         assert dlg.cb_fmt.itemData(0) == "tia_scl" and dlg.sp_db.isEnabled()
+        dlg.cb_plc.setCurrentIndex(2)
+        assert dlg.cb_fmt.itemData(0) == "tc3_files" and not dlg.sp_db.isEnabled()
         dlg.close()
         path = w.make_override_source(str(tmp_path / "ov.L5X"), "logix_l5x", plc_idx=0)
         text = open(path, encoding="utf-8").read()
@@ -609,7 +614,14 @@ def test_iocheck_override_logix(qt_log, tmp_path):
             "art": "logix", "name": "IO_Override", "adressen": ["Local:2:O.Data.3", "Local:3:O.Ch0Data"]}
         assert w._steps(ao, 40.0) == [("IO_Override_AV[1]", "REAL", 40.0), ("IO_Override_EN[0].1", "BOOL", 1)]
         assert w._release_steps(do) == [("IO_Override_EN[0].0", "BOOL", 0)]
-        assert "nur für Siemens S7" in w._steps(mb, 1)
+        assert "Override gibt es nur" in w._steps(mb, 1)
+        # TwinCAT: TcPOU und TcGVL im gewählten Ordner, Schreiben über GVL_IoOverride
+        w.make_override_source(str(tmp_path / "P_IoOverride.TcPOU"), "tc3_files", plc_idx=2)
+        pou = open(tmp_path / "P_IoOverride.TcPOU", encoding="utf-8").read()
+        assert "GVL_IO.nVentil := LREAL_TO_INT(GVL_IoOverride.aAV[0]);" in pou
+        assert "aEn : ARRAY[0..0] OF BOOL;" in open(tmp_path / "GVL_IoOverride.TcGVL", encoding="utf-8").read()
+        assert w._steps(tc, 6912) == [("GVL_IoOverride.aAV[0]", "LREAL", 6912.0), ("GVL_IoOverride.aEn[0]", "BOOL", 1)]
+        assert w._release_steps(tc) == [("GVL_IoOverride.aEn[0]", "BOOL", 0)]
         w._set_out_opt(weg="direkt")
         assert w._steps(do, 1) == [("Local:2:O.Data.3", "BOOL", 1)]
         w.dirty = False

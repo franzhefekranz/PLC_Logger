@@ -16,6 +16,9 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ### Neu
 
+- Treiber `ads` (Beckhoff TwinCAT) kann **schreiben** (ADS Write, symbolisch oder `%QX0.1`/`%MW10`): Steuertabelle
+  und IO-Check *Ausgänge setzen*. **Override für TwinCAT**: *Override-Baustein erzeugen …* legt `GVL_IoOverride` und
+  `P_IoOverride` als TcGVL/TcPOU für TwinCAT 3 bzw. als Structured Text an; der IO-Check schreibt dann dorthin.
 - IO-Check auf dem **Smartphone/Tablet** (Webseite `/io`): Ausgänge setzen – Digitalausgang 1/0, Analogausgang in der
   Prozessgröße, Override aufheben; nur mit Schreibrecht und eingeschaltetem *Ausgänge schreiben* am PC, mit Rückfrage
   auf dem Gerät und Eintrag im Ereignisprotokoll unter dem Anmeldenamen.

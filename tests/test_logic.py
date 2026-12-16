@@ -3247,6 +3247,33 @@ def test_io_web_bridge_outputs():
     assert got == [("out", do, {"v": 1}, "anna"), ("out", ao, {"eng": 25.0}, "anna"), ("out_rel", do, None, "anna")]
 
 
+def test_override_twincat():
+    """Override für TwinCAT (ads): GVL/Programm (TcGVL/TcPOU als gültiges XML, Text), Wandlung der Analogwerte,
+    Schreibschritte über GVL_IoOverride."""
+    import xml.etree.ElementTree as ET
+    import plc_iocheck as io
+    import plc_override as ov
+    do = io.new_signal("GVL_IO.bMotor", symbol="Motor")
+    do.kind, do.dtype = "DO", "BOOL"
+    ao = io.new_signal("%QW4", symbol="Ventil")
+    ao.kind, ao.dtype = "AO", "INT"
+    ar = io.new_signal("MAIN.fStell")
+    ar.kind, ar.dtype = "AO", "REAL"
+    adr = ov.logix_outputs([do, ao, ar])
+    assert ov.tc_steps(do, 1, adr) == [("GVL_IoOverride.aDO[0]", "BOOL", 1), ("GVL_IoOverride.aEn[0]", "BOOL", 1)]
+    assert ov.tc_steps(ar, 2.5, adr) == [("GVL_IoOverride.aAV[2]", "LREAL", 2.5), ("GVL_IoOverride.aEn[2]", "BOOL", 1)]
+    assert ov.tc_release_steps(ao, adr) == [("GVL_IoOverride.aEn[1]", "BOOL", 0)]
+    files = ov.tc_source([do, ao, ar], adr, guid=lambda: "{0}")
+    pou = ET.fromstring(files["P_IoOverride.TcPOU"].encode())
+    body = pou.find("POU/Implementation/ST").text
+    assert "IF GVL_IoOverride.aEn[0] THEN GVL_IO.bMotor := GVL_IoOverride.aDO[0]; END_IF   // Motor" in body
+    assert "%QW4 := LREAL_TO_INT(GVL_IoOverride.aAV[1]);" in body and "MAIN.fStell := LREAL_TO_REAL(" in body
+    gvl = ET.fromstring(files["GVL_IoOverride.TcGVL"].encode()).find("GVL/Declaration").text
+    assert "{attribute 'qualified_only'}" in gvl and "aAV : ARRAY[0..2] OF LREAL;" in gvl
+    st = ov.tc_source([do], ["GVL_IO.bMotor"], "tc_st")["P_IoOverride.st"]
+    assert "VAR_GLOBAL" in st and "PROGRAM P_IoOverride" in st
+
+
 def test_scaling_for_writing():
     """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
     import plc_iocheck as io
@@ -3276,3 +3303,92 @@ def test_doc_symbols_in_pdf():
         assert not missing, f"{name}: Zeichen ohne Glyphe und ohne Ersatzbild: {missing}"
     for c in glyphs:
         assert os.path.exists(os.path.join(root, "doc", "images", "sym", f"u{ord(c):04x}.png")), c
+
+
+def test_ads_write():
+    """ADS Write (Befehl 3) über TCP gegen einen kleinen ADS-Server: symbolisch (Auflösung per 0xF009), %QX-Bit über die
+    Bit-Indexgruppe, %MW über die Byte-Gruppe; falscher Typ, unbekanntes Symbol und Bereichsfehler werden gemeldet."""
+    import socket
+    import struct
+    import threading
+    from plc_common import Plc, get_driver
+    from plc_treiber.ads import AdsReader
+    syms = {"GVL_IO.bMotor": (0x4040, 10, 1, "BOOL"), "MAIN.fSoll": (0x4040, 16, 8, "LREAL"),
+            "GVL_IoOverride.aAV[2]": (0x4040, 40, 8, "LREAL")}
+    writes = []
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+
+    def server():
+        c, _ = srv.accept()
+
+        def recv(n):
+            b = b""
+            while len(b) < n:
+                ch = c.recv(n - len(b))
+                if not ch:
+                    raise ConnectionError
+                b += ch
+            return b
+        try:
+            while True:
+                _cmd, length = struct.unpack("<HI", recv(6))
+                body = recv(length)
+                acmd = struct.unpack_from("<H", body, 16)[0]
+                inv = struct.unpack_from("<I", body, 28)[0]
+                data = body[32:]
+                if acmd == 4:                                           # ReadState
+                    out = struct.pack("<IHH", 0, 5, 0)
+                elif acmd == 2:                                         # Read (Symbolversion)
+                    out = struct.pack("<II", 0, 1) + b"\x07"
+                elif acmd == 9:                                         # ReadWrite: Symbolinfo nach Name
+                    name = data[16:].split(b"\x00")[0].decode()
+                    if name not in syms:
+                        out = struct.pack("<II", 0x710, 0)
+                    else:
+                        g, o, sz, t = syms[name]
+                        nb, tb = name.encode(), t.encode()
+                        info = struct.pack("<IIIIIIHHH", 30 + len(nb) + len(tb) + 3, g, o, sz, 0, 0, len(nb),
+                                           len(tb), 0) + nb + b"\0" + tb + b"\0\0"
+                        out = struct.pack("<II", 0, len(info)) + info
+                elif acmd == 3:                                         # Write
+                    g, o, n = struct.unpack_from("<III", data, 0)
+                    writes.append((g, o, bytes(data[12:12 + n])))
+                    out = struct.pack("<I", 0x706 if g == 0x9999 else 0)
+                else:
+                    out = struct.pack("<I", 0x701)
+                hdr = body[8:16] + body[0:8] + struct.pack("<HHIII", acmd, 0x0005, len(out), 0, inv)
+                c.sendall(struct.pack("<HI", 0, len(hdr) + len(out)) + hdr + out)
+        except ConnectionError:
+            pass
+        finally:
+            c.close()
+    t = threading.Thread(target=server, daemon=True)
+    t.start()
+    drv = get_driver("ads")
+    assert drv.can_write
+    plc = Plc(name="CX", driver="ads", params=drv.normalize_params(
+        {"ip": "127.0.0.1", "tcp_port": port, "ams_netid": "5.1.2.3.1.1", "eigene_netid": "10.0.0.9.1.1"}))
+    r = AdsReader(drv, plc, [])
+    r.client = r.client_class(plc.params)
+    r.client.connect()
+    r.write("GVL_IO.bMotor", "BOOL", 1)
+    r.write("MAIN.fSoll", "LREAL", 21.5)
+    r.write("GVL_IoOverride.aAV[2]", "LREAL", 6912)
+    r.write("%QX0.3", "BOOL", 0)
+    r.write("%MW10", "INT", -2)
+    assert writes == [(0x4040, 10, b"\x01"), (0x4040, 16, struct.pack("<d", 21.5)),
+                      (0x4040, 40, struct.pack("<d", 6912.0)), (0xF031, 3, b"\x00"), (0x4020, 10, b"\xfe\xff")]
+    with pytest.raises(ValueError, match="Typ passt nicht"):
+        r.write("MAIN.fSoll", "REAL", 1.0)
+    with pytest.raises(RuntimeError, match="0x710"):
+        r.write("MAIN.gibtsNicht", "INT", 1)
+    with pytest.raises(RuntimeError, match="0x706"):
+        r.write("0x9999:0", "INT", 1)
+    with pytest.raises(ValueError):
+        r.write("%MW10", "INT", 70000)
+    r.close()
+    t.join(2)
+    srv.close()
