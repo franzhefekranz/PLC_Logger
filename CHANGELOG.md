@@ -14,6 +14,8 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 ## [Unveröffentlicht]
 
+## [3.29.0] – 2026-12-16
+
 ### Neu
 
 - Treiber `tia` (S7-1200/1500, S7CommPlus) kann **schreiben**: Steuertabelle und IO-Check *Ausgänge setzen* mit
@@ -1121,7 +1123,8 @@ Das Skript setzt `APP_VERSION`, macht aus dem Abschnitt *Unveröffentlicht* dies
 Version (mit Datum) und legt einen neuen, leeren Abschnitt *Unveröffentlicht* an. Die Workflows brechen ab, wenn der
 Tag nicht zu `APP_VERSION` passt; der Text des Release kommt aus dem Abschnitt der Version in dieser Datei.
 
-[Unveröffentlicht]: ../../compare/v3.28.0...HEAD
+[Unveröffentlicht]: ../../compare/v3.29.0...HEAD
+[3.29.0]: ../../releases/tag/v3.29.0
 [3.28.0]: ../../releases/tag/v3.28.0
 [3.27.0]: ../../releases/tag/v3.27.0
 [3.26.0]: ../../releases/tag/v3.26.0
