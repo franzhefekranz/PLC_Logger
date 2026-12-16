@@ -260,3 +260,120 @@ def release_steps(sig, entries, db, dbname=""):
     """Schreibschritt zum Aufheben des Overrides (Freigabe 0) oder None."""
     e = find(entries, sig.address)
     return None if e is None else [(_addresses(e, db, dbname)[0], "BOOL", 0)]
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Allen-Bradley Logix (Treiber clx): Override-Tags und Routine in Structured Text (L5X-Import für Studio 5000)
+# ---------------------------------------------------------------------------------------------------------------------
+# Ausgang Nummer k (Reihenfolge der gespeicherten Adressliste):
+#   Freigabe  <Name>_EN[k // 32].(k % 32)     DINT-Array, je Bit ein Ausgang
+#   Wert      <Name>_DO[k // 32].(k % 32)     digital (DINT-Array, Bit)
+#             <Name>_AV[k]                    analog (REAL-Array; Structured Text wandelt beim Zuweisen in INT/DINT)
+LOGIX_FORMATS = {"logix_l5x": N_("L5X-Routine für Studio 5000"), "logix_st": N_("Structured Text für Studio 5000")}
+LOGIX_EXTENSIONS = {"logix_l5x": ".L5X", "logix_st": ".st"}
+LOGIX_NAME = "IO_Override"
+
+
+def logix_outputs(signals):
+    """Geordnete Liste der Ausgangs-Tags (Signale der Art DO/AO, ohne doppelte) in der Reihenfolge der IO-Liste."""
+    out = []
+    for s in signals:
+        a = (s.address or "").strip()
+        if s.kind in ("DO", "AO") and a and a not in out:
+            out.append(a)
+    return out
+
+
+def _logix_refs(k, name):
+    """(Freigabe, Digitalwert, Analogwert) des Ausgangs Nummer ``k``."""
+    return f"{name}_EN[{k // 32}].{k % 32}", f"{name}_DO[{k // 32}].{k % 32}", f"{name}_AV[{k}]"
+
+
+def logix_steps(sig, value, addresses, name=LOGIX_NAME):
+    """Schreibschritte über die Override-Tags: erst der Wert, dann die Freigabe. None, wenn der Ausgang fehlt."""
+    a = (sig.address or "").strip()
+    if a not in addresses:
+        return None
+    en, do, av = _logix_refs(addresses.index(a), name)
+    val = (do, "BOOL", 1 if value else 0) if sig.binary else (av, "REAL", float(value))
+    return [val, (en, "BOOL", 1)]
+
+
+def logix_release_steps(sig, addresses, name=LOGIX_NAME):
+    """Schreibschritt zum Aufheben des Overrides (Freigabe 0) oder None."""
+    a = (sig.address or "").strip()
+    return None if a not in addresses else [(_logix_refs(addresses.index(a), name)[0], "BOOL", 0)]
+
+
+def _st_comment(text):
+    return " ".join(str(text or "").replace("*)", "").replace("(*", "").split())[:120]
+
+
+def logix_st_lines(signals_by_address, addresses, name=LOGIX_NAME):
+    """Zeilen der Routine: je Ausgang ``IF <Name>_EN[..].b THEN <Ausgang> := <Wert>; END_IF;``."""
+    lines = [f"// Override der Ausgaenge fuer den IO-Check (PLC Datenlogger): {len(addresses)} Ausgaenge.",
+             "// Als LETZTE Routine der Haupt-Task aufrufen (JSR am Ende der MainRoutine).",
+             "// Nur zur Inbetriebnahme! Nach Aenderungen der IO-Liste neu erzeugen und importieren."]
+    for k, a in enumerate(addresses):
+        sig = signals_by_address.get(a)
+        en, do, av = _logix_refs(k, name)
+        src = do if (sig is None or sig.binary) else av
+        note = _st_comment(" ".join(x for x in ((sig.symbol, sig.comment) if sig else ()) if x))
+        lines.append(f"IF {en} THEN {a} := {src}; END_IF;" + (f"   // {note}" if note else ""))
+    if not addresses:
+        lines.append(";")
+    return lines
+
+
+def logix_tags(n, name=LOGIX_NAME):
+    """Tags der Override-Daten: [(Name, Datentyp, Dimension, Beschreibung)]."""
+    words = max(1, (n + 31) // 32)
+    return [(f"{name}_EN", "DINT", words, "IO-Check: Freigabe je Ausgang (Bit)"),
+            (f"{name}_DO", "DINT", words, "IO-Check: Wert der Digitalausgaenge (Bit)"),
+            (f"{name}_AV", "REAL", max(1, n), "IO-Check: Wert der Analogausgaenge")]
+
+
+def logix_source(signals, addresses, fmt="logix_l5x", name=LOGIX_NAME, stamp=None) -> str:
+    """Override für Logix: L5X-Datei (Routine mit den Tags als Kontext, Import in Studio 5000) oder Text der Routine
+    mit den anzulegenden Tags als Kommentar."""
+    if fmt not in LOGIX_FORMATS:
+        raise ValueError(fmt)
+    by_addr = {}
+    for s in signals:
+        by_addr.setdefault((s.address or "").strip(), s)
+    lines = logix_st_lines(by_addr, addresses, name)
+    tags = logix_tags(len(addresses), name)
+    if fmt == "logix_st":
+        head = ["// Zuerst diese Controller-Tags anlegen:"]
+        head += [f"//   {t}  :  {d}[{dim}]   ({c})" for t, d, dim, c in tags]
+        return "\n".join(head + [""] + lines) + "\n"
+    stamp = stamp or datetime.now()
+    when = stamp.strftime("%a %b %d %H:%M:%S %Y") if isinstance(stamp, datetime) else str(stamp)
+
+    def cdata(t):
+        return "<![CDATA[" + str(t).replace("]]>", "]] >") + "]]>"
+    out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+           f'<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="32.00" TargetName="{name}" '
+           f'TargetType="Routine" TargetSubType="ST" ContainsContext="true" ExportDate="{when}" '
+           'ExportOptions="References NoRawData L5KData Context Dependencies">',
+           '<Controller Use="Context" Name="IO_Check">',
+           '<DataTypes Use="Context">', "</DataTypes>",
+           '<Tags Use="Context">']
+    for t, d, dim, c in tags:
+        zeros = ",".join(["0"] * dim) if d == "DINT" else ",".join(["0.00000000e+000"] * dim)
+        out += [f'<Tag Name="{t}" TagType="Base" DataType="{d}" Dimensions="{dim}" Radix="'
+                f'{"Float" if d == "REAL" else "Decimal"}" Constant="false" ExternalAccess="Read/Write">',
+                f"<Description>{cdata(c)}</Description>",
+                f'<Data Format="L5K">{cdata("[" + zeros + "]")}</Data>',
+                "</Tag>"]
+    out += ["</Tags>",
+            '<Programs Use="Context">',
+            '<Program Use="Context" Name="MainProgram">',
+            '<Routines Use="Context">',
+            f'<Routine Use="Target" Name="{name}" Type="ST">',
+            f"<Description>{cdata('Override der Ausgaenge fuer den IO-Check (PLC Datenlogger)')}</Description>",
+            "<STContent>"]
+    out += [f'<Line Number="{i}">{cdata(t)}</Line>' for i, t in enumerate(lines)]
+    out += ["</STContent>", "</Routine>", "</Routines>", "</Program>", "</Programs>", "</Controller>",
+            "</RSLogix5000Content>", ""]
+    return "\n".join(out)

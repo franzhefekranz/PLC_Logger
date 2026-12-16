@@ -21,6 +21,9 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
   Override-DB aus der *SCL-Quelle für TIA Portal* wird mit `tia` symbolisch beschrieben und darf optimiert bleiben.
 - Treiber `clx` (Allen-Bradley Logix, libplctag) kann **schreiben**: Steuertabelle und IO-Check *Ausgänge setzen*
   (direkt; Bits wie `Local:2:O.Data.3` atomar per CIP Read-Modify-Write).
+- IO-Check: **Override für Logix** – *Override-Baustein erzeugen …* legt für eine clx-Steuerung eine L5X-Routine
+  (Import in Studio 5000) bzw. Structured Text mit den Override-Tags an; der IO-Check schreibt dann Wert und Freigabe
+  in diese Tags, damit Ausgänge auch bei laufendem Programm gesetzt werden können.
 
 ### Build
 

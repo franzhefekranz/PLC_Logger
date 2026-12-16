@@ -3647,6 +3647,9 @@
 @ FC-Nummer (Step 7):
 > FC number (Step 7):
 
+@ Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › Import Routine …) und als letzte mit JSR aufrufen.
+> Logix: tags IO_Override_EN/_DO/_AV and routine IO_Override in Structured Text. Import the routine into the program of the main task (right-click the program › Import Routine …) and call it last with a JSR.
+
 @ Override-Baustein speichern
 > Save override block
 
@@ -4127,8 +4130,8 @@
 @ Override aufheben ({0})
 > Release override ({0})
 
-@ {0}: Override-DB gibt es nur für Siemens S7 (Treiber s7 und tia) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
-> {0}: the override DB only exists for Siemens S7 (drivers s7 and tia) – choose “Directly into the process image” under “Outputs …”
+@ {0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia) und Logix (clx) – unter „Ausgänge …“ „Direkt ins Prozessabbild“ wählen
+> {0}: an override only exists for Siemens S7 (drivers s7 and tia) and Logix (clx) – choose “Directly into the process image” under “Outputs …”
 
 @ {0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden
 > {0} is not in the override DB – generate the override block again and download it to the PLC
@@ -5055,6 +5058,12 @@
 
 @ AWL-Quelle für Step 7
 > STL source for Step 7
+
+@ L5X-Routine für Studio 5000
+> L5X routine for Studio 5000
+
+@ Structured Text für Studio 5000
+> Structured Text for Studio 5000
 
 # ---------------- plc_pid.py
 

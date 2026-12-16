@@ -556,6 +556,48 @@ def test_iocheck_set_outputs(qt_log, tmp_path, monkeypatch):
         srv.stop()
 
 
+def test_iocheck_override_logix(qt_log, tmp_path):
+    """IO-Check mit Logix-Steuerung (clx): Override-Dialog bietet L5X/ST, Erzeugen speichert die Routine und den
+    Aufbau, Schreibschritte gehen auf die Override-Tags; anderer Treiber -> Hinweis."""
+    import plc_common
+    import plc_iocheck as io
+    import plc_iocheck_dialog as d
+    conn = plc_common.default_connection()
+    conn["csv_ordner"] = str(tmp_path)
+    plcs = [plc_common.Plc(name="L83", driver="clx", params={"ip": "10.0.0.2"}),
+            plc_common.Plc(name="MB", driver="modbus", params={"ip": "10.0.0.3"})]
+    cfg = str(tmp_path / "k.json")
+    plc_common.save_config(conn, [plc_common.Chart()], [], cfg, plcs=plcs)
+    w = d.IoCheckWindow(config_path=cfg)
+    try:
+        do = io.new_signal("Local:2:O.Data.3", symbol="Motor")
+        do.kind, do.dtype, do.plc = "DO", "BOOL", "L83"
+        ao = io.new_signal("Local:3:O.Ch0Data", symbol="Ventil")
+        ao.kind, ao.dtype, ao.plc = "AO", "REAL", "L83"
+        mb = io.new_signal("00017", symbol="Lampe")
+        mb.kind, mb.dtype, mb.plc = "DO", "BOOL", "MB"
+        w.project.signals = [do, ao, mb]
+        w._rebuild()
+        dlg = d.OverrideDialog(w, w.plcs, w.out_opts)
+        assert dlg.cb_fmt.itemData(0) == "logix_l5x" and not dlg.sp_db.isEnabled()
+        dlg.cb_plc.setCurrentIndex(1)
+        assert dlg.cb_fmt.itemData(0) == "tia_scl" and dlg.sp_db.isEnabled()
+        dlg.close()
+        path = w.make_override_source(str(tmp_path / "ov.L5X"), "logix_l5x", plc_idx=0)
+        text = open(path, encoding="utf-8").read()
+        assert 'TargetType="Routine"' in text and "Local:2:O.Data.3 := IO_Override_DO[0].0;" in text
+        assert w._options()["ausgaenge"]["aufbau"]["L83"] == {
+            "art": "logix", "name": "IO_Override", "adressen": ["Local:2:O.Data.3", "Local:3:O.Ch0Data"]}
+        assert w._steps(ao, 40.0) == [("IO_Override_AV[1]", "REAL", 40.0), ("IO_Override_EN[0].1", "BOOL", 1)]
+        assert w._release_steps(do) == [("IO_Override_EN[0].0", "BOOL", 0)]
+        assert "nur für Siemens S7" in w._steps(mb, 1)
+        w._set_out_opt(weg="direkt")
+        assert w._steps(do, 1) == [("Local:2:O.Data.3", "BOOL", 1)]
+        w.dirty = False
+    finally:
+        _close(w)
+
+
 def test_netpanel_touch(qapp, demo_config):
     """Netzwerk-Panel: Übersicht mit IP und Webserver-QR, feste Adresse per Zifferntastatur, WLAN verbinden."""
     import plc_netpanel

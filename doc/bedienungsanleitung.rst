@@ -4620,9 +4620,11 @@ Digital- und Analogausgänge lassen sich aus dem IO-Check heraus setzen, um Akto
 (S7-1200/1500; geschrieben wird über das Symbol ``QArea.<Symbol>``, ohne Symbol absolut)
 sowie ``clx`` (Allen-Bradley Logix; die Adresse ist der Tag des Ausgangs, z. B.
 ``Local:2:O.Data.3`` – ein Bit wird mit *Read-Modify-Write* geschrieben, die übrigen Bits
-bleiben unberührt). Bei Logix gibt es nur den direkten Weg: Der Ausgang hält, solange das
-Programm den Tag nicht selbst beschreibt; im Programm-Modus nehmen die Ausgangsbaugruppen
-den dafür eingestellten Zustand an (meist aus), geschriebene Werte wirken dann nicht.
+bleiben unberührt). Direkt geschrieben hält ein Logix-Ausgang, solange das Programm den
+Tag nicht selbst beschreibt; im Programm-Modus nehmen die Ausgangsbaugruppen den dafür
+eingestellten Zustand an (meist aus), geschriebene Werte wirken dann nicht – auch nicht
+über den Override. Forcen wie in Studio 5000 ist nicht möglich (die Dienste dafür sind
+nicht offengelegt); bei laufendem Programm hilft der Override (siehe unten).
 
 * **Ausgänge schreiben** (Werkzeugleiste, beim Öffnen immer aus) gibt das Schreiben frei;
   eingeschaltet erscheint es rot. Geschrieben wird über die Verbindung zum Lesen, also erst
@@ -4680,6 +4682,15 @@ ist nicht nötig.
    :align: center
 
    Override-Baustein erzeugen: Steuerung, Quellformat, DB- und FC-Nummer.
+
+**Logix (Treiber clx):** Für eine Logix-Steuerung bietet der Dialog **L5X-Routine für
+Studio 5000** und **Structured Text für Studio 5000** (Text zum Einfügen). Erzeugt werden die
+Controller-Tags ``IO_Override_EN`` und ``IO_Override_DO`` (DINT-Arrays, je Ausgang ein Bit
+für Freigabe und Digitalwert) und ``IO_Override_AV`` (REAL-Array, Analogwerte) sowie die
+Routine ``IO_Override`` mit je Ausgang ``IF IO_Override_EN[..].b THEN <Ausgang> := …;
+END_IF;``. In Studio 5000: Rechtsklick auf das Programm der Haupt-Task › *Import Routine …*,
+die Tags dabei anlegen lassen, und die Routine **als letzte** per JSR aus der MainRoutine
+aufrufen. Analogwerte werden beim Zuweisen an INT-/DINT-Ausgänge gewandelt.
 
 Der Aufbau des DB (Reihenfolge der Ausgänge, DB-Nummer) wird beim Erzeugen im Prüfstand
 gespeichert; der IO-Check schreibt genau dorthin. Kommen neue Ausgänge in die IO-Liste,

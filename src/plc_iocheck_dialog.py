@@ -1182,7 +1182,6 @@ class OverrideDialog(QDialog):
 
     def __init__(self, parent, plcs, opts):
         super().__init__(parent)
-        import plc_override as ov
         self.setWindowTitle(tr("Override-Baustein erzeugen"))
         self.fmt, self.db, self.fc, self.plc_idx, self.path = "", 0, 0, 0, ""
         f = QFormLayout(self)
@@ -1192,14 +1191,12 @@ class OverrideDialog(QDialog):
                          "in diesen DB. Nach Änderungen der IO-Liste neu erzeugen."))
         info.setWordWrap(True)
         f.addRow(info)
+        self.plcs, self.opts = plcs, opts
         self.cb_plc = QComboBox()
         for p in plcs:
             self.cb_plc.addItem(p.name)
         f.addRow(tr("Steuerung:"), self.cb_plc)
         self.cb_fmt = QComboBox()
-        for key, text in ov.FORMATS.items():
-            self.cb_fmt.addItem(tr(text), key)
-        self.cb_fmt.setCurrentIndex(max(0, self.cb_fmt.findData(opts.get("format", "tia_scl"))))
         f.addRow(tr("Quelle:"), self.cb_fmt)
         self.sp_db = QSpinBox()
         self.sp_db.setRange(1, 65535)
@@ -1210,17 +1207,38 @@ class OverrideDialog(QDialog):
         self.sp_fc.setValue(int(opts.get("fc", 100)))
         self.sp_fc.setToolTip(tr("Step 7: Nummer der FC; im TIA Portal wird die Nummer automatisch vergeben"))
         f.addRow(tr("FC-Nummer (Step 7):"), self.sp_fc)
+        self.lbl_logix = QLabel(tr("Logix: Tags IO_Override_EN/_DO/_AV und Routine IO_Override in Structured Text. "
+                                   "Routine in das Programm der Haupt-Task importieren (Rechtsklick auf das Programm › "
+                                   "Import Routine …) und als letzte mit JSR aufrufen."))
+        self.lbl_logix.setWordWrap(True)
+        f.addRow(self.lbl_logix)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(self._ok)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
+        self.cb_plc.currentIndexChanged.connect(self._plc_changed)
+        self._plc_changed()
+
+    def _plc_changed(self, *_a):
+        """Formate passend zum Treiber der Steuerung: Logix (clx) L5X/ST, sonst SCL/AWL; DB/FC nur für Siemens."""
+        import plc_override as ov
+        idx = self.cb_plc.currentIndex()
+        logix = 0 <= idx < len(self.plcs) and self.plcs[idx].driver == "clx"
+        formats = ov.LOGIX_FORMATS if logix else ov.FORMATS
+        self.cb_fmt.clear()
+        for key, text in formats.items():
+            self.cb_fmt.addItem(tr(text), key)
+        self.cb_fmt.setCurrentIndex(max(0, self.cb_fmt.findData(self.opts.get("format", ""))))
+        self.sp_db.setEnabled(not logix)
+        self.sp_fc.setEnabled(not logix)
+        self.lbl_logix.setVisible(logix)
 
     def _ok(self):
         """Werte übernehmen und den Dateinamen erfragen."""
         import plc_override as ov
         self.fmt = self.cb_fmt.currentData()
         self.db, self.fc, self.plc_idx = self.sp_db.value(), self.sp_fc.value(), self.cb_plc.currentIndex()
-        ext = ov.EXTENSIONS[self.fmt]
+        ext = {**ov.EXTENSIONS, **ov.LOGIX_EXTENSIONS}[self.fmt]
         path, _f = plc_filedlg.save_name(self, tr("Override-Baustein speichern"), f"IO_Override{ext}",
                                          tr("Quelle (*{0})").format(ext))
         if path:
@@ -2778,6 +2796,25 @@ class IoCheckWindow(QMainWindow):
         plcs = self.plcs or [Plc(name="Demo", driver="s7")]
         return plcs[idx].driver if idx is not None and idx < len(plcs) else "s7"
 
+    def _logix_layout(self, idx):
+        """(Ausgangs-Tags, Name der Override-Tags) des gespeicherten Logix-Overrides der Steuerung ``idx``."""
+        plcs = self.plcs or [Plc(name="Demo", driver="s7")]
+        name = plcs[idx].name if idx is not None and idx < len(plcs) else ""
+        info = (self.out_opts.get("aufbau") or {}).get(name)
+        if not isinstance(info, dict) or info.get("art") != "logix":
+            return [], ""
+        return list(info.get("adressen") or []), info.get("name") or "IO_Override"
+
+    def _release_steps(self, sig):
+        """Schreibschritt zum Aufheben des Overrides eines Signals (nach Treiber) oder None."""
+        import plc_override as ov
+        idx = self._plc_index(sig)
+        if self._driver_id(idx) == "clx":
+            addresses, name = self._logix_layout(idx)
+            return ov.logix_release_steps(sig, addresses, name) if addresses else None
+        db, entries, dbname = self._layout_for(idx)
+        return ov.release_steps(sig, entries, db, dbname) if db else None
+
     def _layout_for(self, idx):
         """(DB, Einträge, symbolischer DB-Name) des gespeicherten Override-Aufbaus der Steuerung ``idx`` oder
         (None, [], ""). Der Name gilt nur mit dem Treiber tia (dann wird symbolisch geschrieben)."""
@@ -2795,11 +2832,17 @@ class IoCheckWindow(QMainWindow):
         import plc_override as ov
         if self._out_way() != "override":
             return ov.direct_steps(sig, raw, self._driver_id(self._plc_index(sig)))
-        if self._driver_id(self._plc_index(sig)) not in ("s7", "tia"):
-            return tr("{0}: Override-DB gibt es nur für Siemens S7 (Treiber s7 und tia) – unter „Ausgänge …“ "
-                      "„Direkt ins Prozessabbild“ wählen").format(sig.address)
-        db, entries, dbname = self._layout_for(self._plc_index(sig))
-        steps = ov.override_steps(sig, raw, entries, db, dbname) if db else None
+        idx = self._plc_index(sig)
+        drv = self._driver_id(idx)
+        if drv not in ("s7", "tia", "clx"):
+            return tr("{0}: Override gibt es nur für Siemens S7 (Treiber s7 und tia) und Logix (clx) – unter "
+                      "„Ausgänge …“ „Direkt ins Prozessabbild“ wählen").format(sig.address)
+        if drv == "clx":
+            addresses, name = self._logix_layout(idx)
+            steps = ov.logix_steps(sig, raw, addresses, name) if addresses else None
+        else:
+            db, entries, dbname = self._layout_for(idx)
+            steps = ov.override_steps(sig, raw, entries, db, dbname) if db else None
         if steps is None:
             return tr("{0} ist nicht im Override-DB – Override-Baustein neu erzeugen und in die Steuerung laden").format(
                 sig.address)
@@ -2892,30 +2935,19 @@ class IoCheckWindow(QMainWindow):
 
     def release_outputs(self, sigs=None):
         """Overrides aufheben (Freigabe 0): die übergebenen Signale oder alle Ausgänge im Override-DB."""
-        import plc_override as ov
         if self._out_way() != "override":
             for s in (sigs if sigs is not None else self.all_signals):
                 s.forced = ""
             self.model.refresh_values()
             return
-        jobs = []
-        if sigs is None:                     # alle Einträge des DB, auch Ausgänge, die gerade nicht angezeigt werden
-            by_addr = {}
-            for s in self.all_signals:
-                p = ov.output_parts(s.address)
-                if p:
-                    by_addr.setdefault((self._plc_index(s), ov.canon(*p)), s)
-            for (idx, _a), s in by_addr.items():
-                db, entries, dbname = self._layout_for(idx)
-                steps = ov.release_steps(s, entries, db, dbname) if db else None
-                if steps:
-                    jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
-        else:
-            for s in sigs:
-                db, entries, dbname = self._layout_for(self._plc_index(s))
-                steps = ov.release_steps(s, entries, db, dbname) if db else None
-                if steps:
-                    jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
+        jobs, seen = [], set()
+        # ohne Auswahl: alle Ausgänge im Override, auch solche, die gerade nicht angezeigt werden
+        for s in (sigs if sigs is not None else [x for x in self.all_signals if x.kind in ("DO", "AO")]):
+            steps = self._release_steps(s)
+            key = (self._plc_index(s), steps[0][0]) if steps else None
+            if steps and key not in seen:
+                seen.add(key)
+                jobs.append((s, steps, None, f"{s.address} {s.symbol}".strip(), ""))
         if jobs:
             self._submit(jobs)
 
@@ -2967,6 +2999,8 @@ class IoCheckWindow(QMainWindow):
             if not path:
                 return
         fmt = fmt or self.out_opts.get("format", "tia_scl")
+        if fmt in ov.LOGIX_FORMATS:
+            return self._make_logix_override(path, fmt, plc_idx)
         db = int(db or self.out_opts.get("db", 100))
         fc = int(fc or self.out_opts.get("fc", 100))
         sigs = [s for s in self.all_signals if self._plc_index(s) == plc_idx]
@@ -2993,6 +3027,26 @@ class IoCheckWindow(QMainWindow):
         self._set_out_opt(format=fmt, db=db, fc=fc, aufbau=layouts, weg="override")
         self.statusBar().showMessage(tr("Override-Baustein für {0} Ausgänge gespeichert: {1}").format(
             len(entries), path), 10000)
+        return path
+
+    def _make_logix_override(self, path, fmt, plc_idx):
+        """Override für Logix (Treiber clx): L5X-Routine bzw. Structured Text speichern, Aufbau festhalten."""
+        import plc_override as ov
+        plcs = self.plcs or [Plc(name="Demo", driver="s7")]
+        sigs = [s for s in self.all_signals if self._plc_index(s) == plc_idx]
+        addresses = ov.logix_outputs(sigs)
+        text = ov.logix_source(sigs, addresses, fmt)
+        try:
+            with open(path, "w", encoding="utf-8", newline="\r\n") as f:
+                f.write(text)
+        except OSError as e:
+            QMessageBox.warning(self, tr("Override-Baustein"), tr("Speichern fehlgeschlagen: {0}").format(e))
+            return
+        layouts = dict(self.out_opts.get("aufbau") or {})
+        layouts[plcs[plc_idx].name] = {"art": "logix", "name": ov.LOGIX_NAME, "adressen": addresses}
+        self._set_out_opt(format=fmt, aufbau=layouts, weg="override")
+        self.statusBar().showMessage(tr("Override-Baustein für {0} Ausgänge gespeichert: {1}").format(
+            len(addresses), path), 10000)
         return path
 
     def _tick(self):

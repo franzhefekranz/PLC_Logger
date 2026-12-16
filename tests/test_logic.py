@@ -3191,6 +3191,38 @@ def test_make_metainfo():
     assert root.find("releases/release").get("version") == APP_VERSION
 
 
+def test_override_logix():
+    """Override für Logix (clx): Tags/Bits je Ausgang, Schreibschritte, ST-Routine und L5X (gültiges XML)."""
+    import xml.etree.ElementTree as ET
+    import plc_iocheck as io
+    import plc_override as ov
+    do = io.new_signal("Local:2:O.Data.3", symbol="Motor")
+    do.kind, do.dtype = "DO", "BOOL"
+    ao = io.new_signal("Local:3:O.Ch0Data", symbol="Ventil")
+    ao.kind, ao.dtype = "AO", "REAL"
+    di = io.new_signal("Local:1:I.Data.0")
+    di.kind = "DI"
+    many = [io.new_signal(f"Local:4:O.Data.{k}") for k in range(32)]
+    for s in many:
+        s.kind, s.dtype = "DO", "BOOL"
+    adr = ov.logix_outputs([do, ao, di, do] + many)
+    assert adr[:2] == ["Local:2:O.Data.3", "Local:3:O.Ch0Data"] and len(adr) == 34
+    assert ov.logix_steps(do, 1, adr) == [("IO_Override_DO[0].0", "BOOL", 1), ("IO_Override_EN[0].0", "BOOL", 1)]
+    assert ov.logix_steps(ao, 6912, adr) == [("IO_Override_AV[1]", "REAL", 6912.0), ("IO_Override_EN[0].1", "BOOL", 1)]
+    assert ov.logix_release_steps(many[-1], adr) == [("IO_Override_EN[1].1", "BOOL", 0)]
+    assert ov.logix_steps(di, 1, adr) is None
+    st = ov.logix_source([do, ao], adr, "logix_st")
+    assert "IF IO_Override_EN[0].0 THEN Local:2:O.Data.3 := IO_Override_DO[0].0; END_IF;   // Motor" in st
+    assert "IF IO_Override_EN[0].1 THEN Local:3:O.Ch0Data := IO_Override_AV[1]; END_IF;" in st
+    assert "IO_Override_EN  :  DINT[2]" in st and "IO_Override_AV  :  REAL[34]" in st
+    root = ET.fromstring(ov.logix_source([do, ao], adr, "logix_l5x", stamp="x").encode("utf-8"))
+    assert root.get("TargetType") == "Routine" and root.get("TargetSubType") == "ST"
+    assert [(t.get("Name"), t.get("Dimensions")) for t in root.iter("Tag")] == [
+        ("IO_Override_EN", "2"), ("IO_Override_DO", "2"), ("IO_Override_AV", "34")]
+    lines = [ln.text for ln in root.iter("Line")]
+    assert lines[3].startswith("IF IO_Override_EN[0].0 THEN Local:2:O.Data.3")
+
+
 def test_scaling_for_writing():
     """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
     import plc_iocheck as io

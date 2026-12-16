@@ -4498,10 +4498,11 @@ Digital and analog outputs can be set from the IO check to test actuators (conta
 valves, positioners) – with the drivers ``s7`` (snap7) and ``tia`` (S7-1200/1500; written
 via the symbol ``QArea.<symbol>``, without a symbol absolutely) and ``clx`` (Allen-Bradley
 Logix; the address is the tag of the output, e.g. ``Local:2:O.Data.3`` – a bit is written
-with *read-modify-write*, the other bits stay untouched). With Logix there is only the direct
-method: the output holds as long as the program does not write the tag itself; in program
-mode the output modules take the state configured for it (usually off), so written values
-have no effect.
+with *read-modify-write*, the other bits stay untouched). Written directly, a Logix output
+holds as long as the program does not write the tag itself; in program mode the output
+modules take the state configured for it (usually off), so written values have no effect –
+not even via the override. Forcing as in Studio 5000 is not possible (the services for it
+are not published); with the program running the override helps (see below).
 
 * **Write outputs** (toolbar, always off when opened) enables writing; when on it is shown
   in red. Writing uses the reading connection, so first **Start reading**.
@@ -4557,6 +4558,15 @@ the DB stays optimized, any number will do, PUT/GET is not needed.
    :align: center
 
    Generate override block: controller, source format, DB and FC number.
+
+**Logix (driver clx):** for a Logix controller the dialog offers **L5X routine for Studio
+5000** and **Structured Text for Studio 5000** (text to paste). It creates the controller tags
+``IO_Override_EN`` and ``IO_Override_DO`` (DINT arrays, one bit per output for enable and
+digital value) and ``IO_Override_AV`` (REAL array, analog values) as well as the routine
+``IO_Override`` with ``IF IO_Override_EN[..].b THEN <output> := …; END_IF;`` per output. In
+Studio 5000: right-click the program of the main task › *Import Routine …*, let it create
+the tags, and call the routine **last** with a JSR from the MainRoutine. Analog values are
+converted when assigned to INT/DINT outputs.
 
 The layout of the DB (order of the outputs, DB number) is saved with the test project when
 the block is generated; the IO check writes exactly there. If new outputs are added to the
