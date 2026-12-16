@@ -5560,6 +5560,14 @@ the same applies automatically.
 The library **libplctag** (``libplctag.so``) is compiled from source during the build and
 is contained in the AppImage.
 
+**Updating:** from version 3.29.0 the AppImage contains update information pointing to the
+latest version on GitHub; the ``.zsync`` file needed for it is attached to the release next
+to the AppImage. Programs such as *AppImageUpdate* or *Gear Lever* then download only the
+changed parts (``appimageupdatetool PLCDatenlogger-…-x86_64.AppImage``). Without such a
+program, simply download the new file and replace the old one; the data in
+``~/PLCDatenlogger`` is kept. Software centres (GNOME Software, KDE Discover) and the
+AppImage catalogue show description and pictures from the included AppStream data.
+
 .. _debpaket:
 
 Debian package (.deb)

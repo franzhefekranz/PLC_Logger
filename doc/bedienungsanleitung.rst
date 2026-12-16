@@ -5714,6 +5714,14 @@ verschieben und abtrennen. Ein eigenes ``QT_QPA_PLATFORM`` gilt weiter; mit
 
 Die Bibliothek **libplctag** (``libplctag.so``) wird beim Bauen aus dem Quelltext übersetzt und ist im AppImage enthalten.
 
+**Aktualisieren:** Ab Version 3.29.0 enthält das AppImage eine Update-Information, die auf
+die neueste Version auf GitHub verweist; die dazu nötige ``.zsync``-Datei liegt im Release
+neben dem AppImage. Programme wie *AppImageUpdate* oder *Gear Lever* laden damit nur die
+geänderten Teile herunter (``appimageupdatetool PLCDatenlogger-…-x86_64.AppImage``). Ohne
+solches Programm lädt man einfach die neue Datei herunter und ersetzt die alte; die Daten in
+``~/PLCDatenlogger`` bleiben erhalten. Softwarezentren (GNOME Software, KDE Discover) und der
+AppImage-Katalog zeigen über die mitgelieferten AppStream-Daten Beschreibung und Bilder an.
+
 .. _debpaket:
 
 Debian-Paket (.deb)
