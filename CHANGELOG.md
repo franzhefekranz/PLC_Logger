@@ -18,6 +18,9 @@ eine Nummer), siehe [Versionen und Releases](#versionen-und-releases).
 
 - AppImage mit Update-Information (`gh-releases-zsync`, neueste Version auf GitHub): AppImageUpdate, Gear Lever u. a.
   können es aktualisieren; die `.zsync`-Datei liegt im Release neben dem AppImage.
+- AppStream-Metadaten (`usr/share/metainfo`) in AppImage und .deb: Beschreibung, Bilder des Hauptfensters,
+  Lizenz und Versionen für Softwarezentren und den AppImage-Katalog (der sonst das Startbild zeigt); erzeugt von
+  `tools/make_metainfo.py`.
 - README-Titel „PLC Datenlogger“ wie der Name im Startmenü (Hinweis des AppImage-Katalogs).
 
 ## [3.28.0] – 2026-12-15

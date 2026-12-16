@@ -3164,6 +3164,24 @@ def test_override_layout_and_source():
     assert "DUMMY" in ov.source([], "s7_scl", stamp="x")
 
 
+def test_make_metainfo():
+    """AppStream-Metadaten: gültiges XML, Hauptfenster als erstes Bild (Datei vorhanden), aktuelle Version."""
+    import importlib.util
+    import xml.etree.ElementTree as ET
+    from plc_common import APP_VERSION
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "make_metainfo.py")
+    spec = importlib.util.spec_from_file_location("make_metainfo", path)
+    mm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mm)
+    root = ET.fromstring(mm.metainfo("plc-datenlogger.desktop", "v9.9.9").encode("utf-8"))
+    assert root.findtext("id") == mm.APP_ID and root.findtext("launchable") == "plc-datenlogger.desktop"
+    shots = root.findall("screenshots/screenshot")
+    assert len(shots) == len(mm.SCREENSHOTS) and shots[0].get("type") == "default"
+    img = shots[0].find("image")
+    assert img.text.endswith("/v9.9.9/doc/images/en/logger_hauptfenster.png") and int(img.get("width")) > 0
+    assert root.find("releases/release").get("version") == APP_VERSION
+
+
 def test_scaling_for_writing():
     """Messbereich der Steuertabelle und Umkehrung der Skalierung für Analogausgänge."""
     import plc_iocheck as io

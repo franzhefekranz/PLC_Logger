@@ -295,6 +295,12 @@ Exec=AppRun --ereignisse
 Icon=$APP-ereignisse
 EOF
 cp "$AD/$APP.desktop" "$AD/usr/share/applications/"
+# AppStream-Metadaten: Beschreibung, Bilder des Hauptfensters, Lizenz, Versionen (Softwarezentren, AppImage-Katalog).
+# Bilder aus der Anleitung über GitHub verlinkt – beim Release-Tag mit dessen Stand, sonst main.
+META_REF="main"
+[[ "${GITHUB_REF_TYPE:-}" == "tag" ]] && META_REF="$GITHUB_REF_NAME"
+mkdir -p "$AD/usr/share/metainfo"
+"$PY" tools/make_metainfo.py --desktop-id "$APP.desktop" --ref "$META_REF" -o "$AD/usr/share/metainfo/$APP.appdata.xml"
 
 # ------------------------------------------------------------------ 5. appimagetool
 echo "[5/7] appimagetool ..."
@@ -364,6 +370,8 @@ if command -v dpkg-deb >/dev/null && [[ "${SKIP_DEB:-0}" != "1" ]]; then
     sed -e 's#^Exec=AppRun --konfig#Exec=plc-konfiguration#' -e 's#^Exec=AppRun --ereignisse#Exec=plc-ereignisse#' \
         -e 's#^Exec=AppRun#Exec=plc-datenlogger#' "$AD/$APP.desktop" > "$DR/usr/share/applications/$PKG.desktop"
     rm -f "$DR/usr/share/applications/$APP.desktop"
+    "$PY" tools/make_metainfo.py --desktop-id "$PKG.desktop" --ref "$META_REF" \
+        -o "$DR/usr/share/metainfo/$APP.appdata.xml"
     desk() {
         cat > "$DR/usr/share/applications/$1.desktop" <<DESK
 [Desktop Entry]
